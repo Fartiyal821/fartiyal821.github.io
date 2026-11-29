@@ -7,6 +7,7 @@ import { DEFAULT_LOGO_URL, resolvePublicAssetUrl } from '../types';
 const NAV_LINKS = [
   { to: '/', label: 'Home' },
   { to: '/coding-notes', label: 'Coding Notes' },
+  { to: '/live', label: 'Live' },
   { to: '/affiliate-products', label: 'Affiliate Products' },
   { to: '/about', label: 'About Us' },
   { to: '/contact', label: 'Contact Us' }

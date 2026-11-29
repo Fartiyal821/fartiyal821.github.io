@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  increment,
   onSnapshot,
   orderBy,
   query,
@@ -23,8 +24,11 @@ import {
   type CodingCategory,
   type CodingNote,
   type ContactMessage,
+  type LiveStream,
+  type LiveStreamStatus,
   type MediaFile,
   type ProductCategory,
+  type StreamProvider,
   type WebsiteSettings
 } from '../types';
 
@@ -604,5 +608,356 @@ export async function deleteContactMessage(id: string): Promise<void> {
     await deleteDoc(doc(db, 'contact_messages', id));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `contact_messages/${id}`);
+  }
+}
+
+// ---------- LIVE STREAMS ----------
+
+export const MAX_LIVE_STREAM_DURATION_SECONDS = 5400; // 90 minutes
+
+function extractIframeSrcIfPresent(raw: string): string {
+  const trimmed = raw.trim();
+  const match = trimmed.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+  return match ? match[1].trim() : trimmed;
+}
+
+export function validateSafeEmbedUrl(rawInput: string, provider?: StreamProvider): string {
+  const extracted = extractIframeSrcIfPresent(rawInput).slice(0, 1000);
+  if (!extracted) {
+    throw new Error('Embed URL is required.');
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(extracted);
+  } catch {
+    throw new Error('Please enter a valid HTTPS embed URL.');
+  }
+
+  if (parsed.protocol !== 'https:') {
+    throw new Error('Embed URL must use secure HTTPS protocol (https://).');
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('Embed URL must not contain embedded credentials.');
+  }
+
+  const host = parsed.hostname.toLowerCase();
+
+  if (provider === 'youtube') {
+    const allowedYoutubeHosts = [
+      'youtube.com',
+      'www.youtube.com',
+      'm.youtube.com',
+      'youtu.be',
+      'www.youtube-nocookie.com',
+      'youtube-nocookie.com'
+    ];
+    if (!allowedYoutubeHosts.includes(host)) {
+      throw new Error('YouTube streams must use a valid youtube.com or youtu.be HTTPS URL.');
+    }
+
+    let videoId = '';
+    if (host === 'youtu.be') {
+      videoId = parsed.pathname.replace(/^\/+/, '').split('/')[0] || '';
+    } else if (parsed.pathname.startsWith('/embed/')) {
+      videoId = parsed.pathname.replace('/embed/', '').split('/')[0] || '';
+    } else if (parsed.pathname.startsWith('/live/')) {
+      videoId = parsed.pathname.replace('/live/', '').split('/')[0] || '';
+    } else if (parsed.searchParams.get('v')) {
+      videoId = parsed.searchParams.get('v') || '';
+    }
+
+    if (videoId && /^[a-zA-Z0-9_-]{6,32}$/.test(videoId)) {
+      const embedHost = host.includes('youtube-nocookie.com')
+        ? 'https://www.youtube-nocookie.com'
+        : 'https://www.youtube.com';
+      return `${embedHost}/embed/${videoId}`;
+    }
+    if (!parsed.pathname.startsWith('/embed/')) {
+      throw new Error('Could not extract a valid YouTube video or live stream ID.');
+    }
+    return parsed.toString();
+  }
+
+  if (provider === 'vimeo') {
+    if (host !== 'vimeo.com' && host !== 'www.vimeo.com' && host !== 'player.vimeo.com') {
+      throw new Error('Vimeo streams must use a valid vimeo.com or player.vimeo.com HTTPS URL.');
+    }
+    if (host !== 'player.vimeo.com') {
+      const vimeoId = parsed.pathname.replace(/^\/+/, '').split('/')[0] || '';
+      if (!/^\d{4,15}$/.test(vimeoId)) {
+        throw new Error('Could not extract a valid Vimeo video ID.');
+      }
+      return `https://player.vimeo.com/video/${vimeoId}`;
+    }
+    return parsed.toString();
+  }
+
+  if (provider === 'twitch') {
+    if (host !== 'player.twitch.tv' && host !== 'www.twitch.tv' && host !== 'twitch.tv') {
+      throw new Error('Twitch streams must use a valid twitch.tv or player.twitch.tv HTTPS URL.');
+    }
+    if (host !== 'player.twitch.tv') {
+      const channel = parsed.pathname.replace(/^\/+/, '').split('/')[0] || '';
+      if (!/^[a-zA-Z0-9_]{2,32}$/.test(channel)) {
+        throw new Error('Could not extract a valid Twitch channel name.');
+      }
+      const parentHost =
+        typeof window !== 'undefined' && window.location.hostname
+          ? window.location.hostname
+          : 'fartiyal821.github.io';
+      return `https://player.twitch.tv/?channel=${encodeURIComponent(channel)}&parent=${encodeURIComponent(parentHost)}`;
+    }
+    return parsed.toString();
+  }
+
+  return parsed.toString();
+}
+
+function mapLiveStream(id: string, data: Record<string, unknown>): LiveStream {
+  const status: LiveStreamStatus = ['scheduled', 'live', 'ended', 'cancelled'].includes(
+    data.status as string
+  )
+    ? (data.status as LiveStreamStatus)
+    : 'scheduled';
+
+  const provider: StreamProvider = ['youtube', 'twitch', 'vimeo', 'custom'].includes(
+    data.provider as string
+  )
+    ? (data.provider as StreamProvider)
+    : 'youtube';
+
+  return {
+    id,
+    title: String(data.title || ''),
+    description: String(data.description || ''),
+    thumbnailUrl: String(data.thumbnailUrl || ''),
+    provider,
+    embedUrl: String(data.embedUrl || ''),
+    status,
+    scheduledAt: data.scheduledAt ? toDate(data.scheduledAt) : null,
+    startedAt: data.startedAt ? toDate(data.startedAt) : null,
+    endedAt: data.endedAt ? toDate(data.endedAt) : null,
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt),
+    durationSeconds: typeof data.durationSeconds === 'number' ? data.durationSeconds : 0,
+    viewCount: typeof data.viewCount === 'number' ? data.viewCount : 0,
+    createdBy: String(data.createdBy || '')
+  };
+}
+
+export function subscribePublicLiveStreams(
+  onData: (streams: LiveStream[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = 'live_streams';
+  const q = query(collection(db, path), where('status', 'in', ['live', 'scheduled', 'ended']));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs
+        .map((d) => mapLiveStream(d.id, d.data() as Record<string, unknown>))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      onData(items);
+    },
+    (error) => {
+      if (onError) onError(error);
+      else handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export function subscribeAllLiveStreamsAdmin(
+  onData: (streams: LiveStream[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = 'live_streams';
+  const q = query(collection(db, path));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs
+        .map((d) => mapLiveStream(d.id, d.data() as Record<string, unknown>))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      onData(items);
+    },
+    (error) => {
+      if (onError) onError(error);
+      else handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export interface LiveStreamInput {
+  title: string;
+  description: string;
+  thumbnailUrl?: string;
+  provider: StreamProvider;
+  embedUrl: string;
+  status?: LiveStreamStatus;
+  scheduledAt?: Date | null;
+}
+
+export async function createLiveStream(input: LiveStreamInput): Promise<string> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Admin authentication required.');
+
+  const title = input.title.trim().slice(0, 160);
+  const description = input.description.trim().slice(0, 2000);
+  if (title.length < 2) {
+    throw new Error('Stream title must be at least 2 characters.');
+  }
+  if (description.length < 10) {
+    throw new Error('Stream description must be at least 10 characters.');
+  }
+
+  const status = input.status || 'scheduled';
+  const id = `stream-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const docRef = doc(db, 'live_streams', id);
+
+  const payload = {
+    title,
+    description,
+    thumbnailUrl: input.thumbnailUrl ? validateSafeImageUrl(input.thumbnailUrl) : '',
+    provider: input.provider,
+    embedUrl: validateSafeEmbedUrl(input.embedUrl, input.provider),
+    status,
+    scheduledAt: input.scheduledAt ? Timestamp.fromDate(input.scheduledAt) : null,
+    startedAt: status === 'live' ? serverTimestamp() : null,
+    endedAt: status === 'ended' ? serverTimestamp() : null,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    durationSeconds: 0,
+    viewCount: 0,
+    createdBy: uid
+  };
+
+  try {
+    await setDoc(docRef, payload);
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `live_streams/${id}`);
+  }
+}
+
+export async function updateLiveStream(id: string, input: Partial<LiveStreamInput>): Promise<void> {
+  const updates: Record<string, unknown> = {
+    updatedAt: serverTimestamp()
+  };
+  if (input.title !== undefined) {
+    const title = input.title.trim().slice(0, 160);
+    if (title.length < 2) throw new Error('Stream title must be at least 2 characters.');
+    updates.title = title;
+  }
+  if (input.description !== undefined) {
+    const description = input.description.trim().slice(0, 2000);
+    if (description.length < 10) {
+      throw new Error('Stream description must be at least 10 characters.');
+    }
+    updates.description = description;
+  }
+  if (input.thumbnailUrl !== undefined) {
+    updates.thumbnailUrl = input.thumbnailUrl ? validateSafeImageUrl(input.thumbnailUrl) : '';
+  }
+  if (input.provider !== undefined) updates.provider = input.provider;
+  if (input.embedUrl !== undefined) {
+    updates.embedUrl = validateSafeEmbedUrl(input.embedUrl, input.provider);
+  }
+  if (input.status !== undefined) {
+    updates.status = input.status;
+    if (input.status === 'live') {
+      const snap = await getDoc(doc(db, 'live_streams', id));
+      if (!snap.exists() || !snap.data()?.startedAt) {
+        updates.startedAt = serverTimestamp();
+      }
+      updates.endedAt = null;
+    } else if (input.status === 'ended') {
+      const snap = await getDoc(doc(db, 'live_streams', id));
+      const existingData = snap.data();
+      if (existingData?.startedAt instanceof Timestamp) {
+        const diffSec = Math.floor((Date.now() - existingData.startedAt.toDate().getTime()) / 1000);
+        updates.durationSeconds = Math.max(0, Math.min(MAX_LIVE_STREAM_DURATION_SECONDS, diffSec));
+      }
+      updates.endedAt = serverTimestamp();
+    }
+  }
+  if (input.scheduledAt !== undefined) {
+    updates.scheduledAt = input.scheduledAt ? Timestamp.fromDate(input.scheduledAt) : null;
+  }
+
+  try {
+    await updateDoc(doc(db, 'live_streams', id), updates);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `live_streams/${id}`);
+  }
+}
+
+export async function startLiveStream(id: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'live_streams', id), {
+      status: 'live',
+      startedAt: serverTimestamp(),
+      endedAt: null,
+      durationSeconds: 0,
+      updatedAt: serverTimestamp()
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `live_streams/${id}`);
+  }
+}
+
+export async function endLiveStream(id: string, durationSeconds?: number): Promise<void> {
+  try {
+    let finalDuration =
+      durationSeconds !== undefined
+        ? Math.max(0, Math.min(MAX_LIVE_STREAM_DURATION_SECONDS, Number(durationSeconds) || 0))
+        : 0;
+
+    if (durationSeconds === undefined) {
+      const snap = await getDoc(doc(db, 'live_streams', id));
+      const data = snap.data();
+      if (data?.startedAt instanceof Timestamp) {
+        const elapsed = Math.floor((Date.now() - data.startedAt.toDate().getTime()) / 1000);
+        finalDuration = Math.max(0, Math.min(MAX_LIVE_STREAM_DURATION_SECONDS, elapsed));
+      }
+    }
+
+    await updateDoc(doc(db, 'live_streams', id), {
+      status: 'ended',
+      endedAt: serverTimestamp(),
+      durationSeconds: finalDuration,
+      updatedAt: serverTimestamp()
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `live_streams/${id}`);
+  }
+}
+
+export async function cancelLiveStream(id: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'live_streams', id), {
+      status: 'cancelled',
+      updatedAt: serverTimestamp()
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `live_streams/${id}`);
+  }
+}
+
+export async function deleteLiveStream(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'live_streams', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `live_streams/${id}`);
+  }
+}
+
+export async function incrementStreamView(id: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'live_streams', id), {
+      viewCount: increment(1)
+    });
+  } catch (error) {
+    console.warn('View count increment failed:', error);
   }
 }

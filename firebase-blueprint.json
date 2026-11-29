@@ -426,6 +426,100 @@
         }
       },
       "required": ["name", "email", "subject", "message", "status", "createdAt"]
+    },
+    "LiveStream": {
+      "title": "LiveStream",
+      "description": "Admin-controlled live streaming session metadata and analytics.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Stream title."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000,
+          "description": "Stream description."
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional thumbnail image URL."
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["youtube", "twitch", "vimeo", "custom"],
+          "maxLength": 32,
+          "description": "Streaming video provider."
+        },
+        "embedUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1000,
+          "pattern": "^https://",
+          "description": "Authorized secure HTTPS embed URL."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["scheduled", "live", "ended", "cancelled"],
+          "maxLength": 20,
+          "description": "Current stream lifecycle status."
+        },
+        "scheduledAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Scheduled start time."
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Actual start timestamp."
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Actual end timestamp."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Modification server timestamp."
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Total duration in seconds (max 5400 seconds / 90 minutes)."
+        },
+        "viewCount": {
+          "type": "number",
+          "description": "Unique session view count."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Admin UID who created the stream."
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "provider",
+        "embedUrl",
+        "status",
+        "createdAt",
+        "updatedAt",
+        "durationSeconds",
+        "viewCount",
+        "createdBy"
+      ]
     }
   },
   "firestore": {
@@ -452,6 +546,10 @@
     "/contact_messages/{messageId}": {
       "schema": { "$ref": "#/entities/ContactMessage" },
       "description": "Contact inquiries submitted via the public Contact Us page."
+    },
+    "/live_streams/{streamId}": {
+      "schema": { "$ref": "#/entities/LiveStream" },
+      "description": "Live streaming sessions and analytics."
     }
   }
 }

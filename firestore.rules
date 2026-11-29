@@ -203,6 +203,35 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidLiveStream(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'thumbnailUrl', 'provider', 'embedUrl',
+          'status', 'scheduledAt', 'startedAt', 'endedAt', 'createdAt',
+          'updatedAt', 'durationSeconds', 'viewCount', 'createdBy'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'description', 'thumbnailUrl', 'provider', 'embedUrl',
+          'status', 'scheduledAt', 'startedAt', 'endedAt', 'createdAt',
+          'updatedAt', 'durationSeconds', 'viewCount', 'createdBy'
+        ]) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 2000 &&
+        data.thumbnailUrl is string && data.thumbnailUrl.size() <= 500 &&
+        (data.thumbnailUrl == '' || isValidFileUrl(data.thumbnailUrl)) &&
+        data.provider in ['youtube', 'twitch', 'vimeo', 'custom'] &&
+        data.embedUrl is string && data.embedUrl.size() >= 8 && data.embedUrl.size() <= 1000 &&
+        data.embedUrl.matches('^https://.*') &&
+        data.status in ['scheduled', 'live', 'ended', 'cancelled'] &&
+        (data.scheduledAt == null || data.scheduledAt is timestamp) &&
+        (data.startedAt == null || data.startedAt is timestamp) &&
+        (data.endedAt == null || data.endedAt is timestamp) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 5400 &&
+        data.viewCount is number && data.viewCount >= 0 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128;
+    }
+
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && (
         (isVerifiedUser() && request.auth.uid == adminId) ||
@@ -314,6 +343,33 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status']);
       allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    match /live_streams/{streamId} {
+      allow get: if isValidId(streamId) && (existing().status in ['live', 'scheduled', 'ended'] || isAdmin());
+      allow list: if existing().status in ['live', 'scheduled', 'ended'] || isBootstrappedOwner();
+      allow create: if isValidId(streamId) &&
+        isAdmin() &&
+        isValidLiveStream(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().viewCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(streamId) &&
+        isValidLiveStream(incoming()) && (
+          (isAdmin() &&
+           incoming().createdBy == existing().createdBy &&
+           incoming().createdAt == existing().createdAt &&
+           incoming().updatedAt == request.time &&
+           incoming().diff(existing()).affectedKeys().hasOnly([
+             'title', 'description', 'thumbnailUrl', 'provider', 'embedUrl',
+             'status', 'scheduledAt', 'startedAt', 'endedAt', 'durationSeconds', 'updatedAt'
+           ])) ||
+          (existing().status == 'live' &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['viewCount']) &&
+           incoming().viewCount == existing().viewCount + 1)
+        );
+      allow delete: if isValidId(streamId) && isAdmin();
     }
   }
 }

@@ -99,6 +99,27 @@ export interface ContactMessage {
   status: 'new' | 'reviewed';
 }
 
+export type LiveStreamStatus = 'scheduled' | 'live' | 'ended' | 'cancelled';
+export type StreamProvider = 'youtube' | 'twitch' | 'vimeo' | 'custom';
+
+export interface LiveStream {
+  id: string;
+  title: string;
+  description: string;
+  thumbnailUrl: string;
+  provider: StreamProvider;
+  embedUrl: string;
+  status: LiveStreamStatus;
+  scheduledAt: Date | null;
+  startedAt: Date | null;
+  endedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  durationSeconds: number;
+  viewCount: number;
+  createdBy: string;
+}
+
 export const DEFAULT_LOGO_URL = '/assets/aistudio/Minimal_Blue_Coding_Symbol_97742d69.png';
 
 export function resolvePublicAssetUrl(url: string): string {

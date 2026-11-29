@@ -14,6 +14,7 @@ import {
   LogOut,
   Package,
   Plus,
+  Radio,
   Settings,
   Trash2,
   X
@@ -28,23 +29,31 @@ import {
   parseGoogleDriveInput
 } from '../../lib/googleDrive';
 import {
+  cancelLiveStream,
   createAffiliateProduct,
   createCodingNote,
+  createLiveStream,
   deleteAffiliateProduct,
   deleteCodingNote,
   deleteContactMessage,
+  deleteLiveStream,
   deleteMediaFileRecord,
+  endLiveStream,
   isLegacyStarterNote,
+  MAX_LIVE_STREAM_DURATION_SECONDS,
   recordMediaFile,
   saveWebsiteSettings,
   slugify,
+  startLiveStream,
+  subscribeAllLiveStreamsAdmin,
   subscribeAllNotesAdmin,
   subscribeAllProductsAdmin,
   subscribeContactMessagesAdmin,
   subscribeMediaFilesAdmin,
   updateAffiliateProduct,
   updateCodingNote,
-  updateContactMessageStatus
+  updateContactMessageStatus,
+  updateLiveStream
 } from '../../services/repository';
 import {
   CODING_CATEGORIES,
@@ -55,13 +64,16 @@ import {
   type CodingCategory,
   type CodingNote,
   type ContactMessage,
+  type LiveStream,
+  type LiveStreamStatus,
   type MediaFile,
   type ProductCategory,
+  type StreamProvider,
   type WebsiteSettings
 } from '../../types';
 import { AdminLogin } from './AdminLogin';
 
-type AdminTab = 'overview' | 'notes' | 'products' | 'media' | 'inquiries' | 'settings';
+type AdminTab = 'overview' | 'notes' | 'products' | 'media' | 'streams' | 'inquiries' | 'settings';
 
 export function AdminDashboardPage() {
   const { user, authReady, adminCheckReady, isAdmin, logout, settings } = useAppContext();
@@ -119,6 +131,20 @@ export function AdminDashboardPage() {
   const [prodPublished, setProdPublished] = useState(true);
   const [savingProduct, setSavingProduct] = useState(false);
 
+  // Live Streams Form Modal & State
+  const [streams, setStreams] = useState<LiveStream[]>([]);
+  const [streamNowMs, setStreamNowMs] = useState<number>(() => Date.now());
+  const [streamModalOpen, setStreamModalOpen] = useState(false);
+  const [editingStream, setEditingStream] = useState<LiveStream | null>(null);
+  const [streamTitle, setStreamTitle] = useState('');
+  const [streamDescription, setStreamDescription] = useState('');
+  const [streamProvider, setStreamProvider] = useState<StreamProvider>('youtube');
+  const [streamEmbedUrl, setStreamEmbedUrl] = useState('');
+  const [streamThumbnailUrl, setStreamThumbnailUrl] = useState('');
+  const [streamStatus, setStreamStatus] = useState<LiveStreamStatus>('scheduled');
+  const [streamScheduledDate, setStreamScheduledDate] = useState('');
+  const [savingStream, setSavingStream] = useState(false);
+
   // Website Settings Form
   const [settingsForm, setSettingsForm] = useState<WebsiteSettings>(settings);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -153,13 +179,39 @@ export function AdminDashboardPage() {
     const unsubInquiries = subscribeContactMessagesAdmin(setInquiries, (e) =>
       showNotice('error', `Inquiries sync error: ${e.message}`)
     );
+    const unsubStreams = subscribeAllLiveStreamsAdmin(setStreams, (e) =>
+      showNotice('error', `Streams sync error: ${e.message}`)
+    );
     return () => {
       unsubNotes();
       unsubProds();
       unsubMedia();
       unsubInquiries();
+      unsubStreams();
     };
   }, [isAdmin]);
+
+  // Admin countdown & 90-minute auto-expiry enforcement for live streams
+  useEffect(() => {
+    const activeStreams = streams.filter((s) => s.status === 'live' && s.startedAt);
+    if (activeStreams.length === 0) return;
+
+    const checkAndTick = () => {
+      const now = Date.now();
+      setStreamNowMs(now);
+      for (const s of activeStreams) {
+        if (!s.startedAt) continue;
+        const elapsed = Math.floor((now - s.startedAt.getTime()) / 1000);
+        if (elapsed >= MAX_LIVE_STREAM_DURATION_SECONDS) {
+          void endLiveStream(s.id, MAX_LIVE_STREAM_DURATION_SECONDS).catch(() => {});
+        }
+      }
+    };
+
+    checkAndTick();
+    const timer = setInterval(checkAndTick, 1000);
+    return () => clearInterval(timer);
+  }, [streams]);
 
   if (!authReady || !adminCheckReady) {
     return (
@@ -450,11 +502,95 @@ export function AdminDashboardPage() {
     }
   };
 
+  // Handlers: Live Streams
+  const openCreateStreamModal = () => {
+    setEditingStream(null);
+    setStreamTitle('');
+    setStreamDescription('');
+    setStreamProvider('youtube');
+    setStreamEmbedUrl('');
+    setStreamThumbnailUrl('');
+    setStreamStatus('scheduled');
+    setStreamScheduledDate('');
+    setStreamModalOpen(true);
+  };
+
+  const openEditStreamModal = (stream: LiveStream) => {
+    setEditingStream(stream);
+    setStreamTitle(stream.title);
+    setStreamDescription(stream.description);
+    setStreamProvider(stream.provider);
+    setStreamEmbedUrl(stream.embedUrl);
+    setStreamThumbnailUrl(stream.thumbnailUrl);
+    setStreamStatus(stream.status);
+    setStreamScheduledDate(
+      stream.scheduledAt ? new Date(stream.scheduledAt).toISOString().slice(0, 16) : ''
+    );
+    setStreamModalOpen(true);
+  };
+
+  const handleSaveStream = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingStream(true);
+    try {
+      const payload = {
+        title: streamTitle,
+        description: streamDescription,
+        provider: streamProvider,
+        embedUrl: streamEmbedUrl.trim(),
+        thumbnailUrl: normalizeImageInputUrl(streamThumbnailUrl),
+        status: streamStatus,
+        scheduledAt: streamScheduledDate ? new Date(streamScheduledDate) : null
+      };
+
+      if (editingStream) {
+        await updateLiveStream(editingStream.id, payload);
+        showNotice('success', 'Live stream updated.');
+      } else {
+        await createLiveStream(payload);
+        showNotice('success', 'Live stream created.');
+      }
+      setStreamModalOpen(false);
+    } catch (err) {
+      showNotice('error', err instanceof Error ? err.message : 'Failed to save stream.');
+    } finally {
+      setSavingStream(false);
+    }
+  };
+
+  const handleStartStreamAction = async (id: string) => {
+    try {
+      await startLiveStream(id);
+      showNotice('success', 'Stream started successfully.');
+    } catch (err) {
+      showNotice('error', err instanceof Error ? err.message : 'Failed to start stream.');
+    }
+  };
+
+  const handleEndStreamAction = async (id: string) => {
+    try {
+      await endLiveStream(id);
+      showNotice('success', 'Stream ended and duration recorded.');
+    } catch (err) {
+      showNotice('error', err instanceof Error ? err.message : 'Failed to end stream.');
+    }
+  };
+
+  const handleCancelStreamAction = async (id: string) => {
+    try {
+      await cancelLiveStream(id);
+      showNotice('success', 'Stream cancelled.');
+    } catch (err) {
+      showNotice('error', err instanceof Error ? err.message : 'Failed to cancel stream.');
+    }
+  };
+
   const SIDEBAR_ITEMS: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard }> = [
     { id: 'overview', label: 'Dashboard Overview', icon: LayoutDashboard },
     { id: 'notes', label: 'Manage Coding Notes', icon: FileText },
     { id: 'products', label: 'Manage Affiliate Products', icon: Package },
     { id: 'media', label: 'Media Library', icon: ImageIcon },
+    { id: 'streams', label: 'Live Streams', icon: Radio },
     { id: 'inquiries', label: 'Contact Inquiries', icon: Inbox },
     { id: 'settings', label: 'Website Settings', icon: Settings }
   ];
@@ -1085,7 +1221,199 @@ export function AdminDashboardPage() {
               </div>
             )}
 
-            {/* TAB 5: CONTACT INQUIRIES */}
+            {/* TAB 5: LIVE STREAMS */}
+            {activeTab === 'streams' && (
+              <div className="space-y-6">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h1 className="font-display text-2xl font-bold text-[#F9FAFB]">
+                      Live Streaming Management
+                    </h1>
+                    <p className="mt-1 text-sm text-[#9CA3AF]">
+                      Schedule, start, end, or cancel live sessions. Enforces 90-minute max duration and secure Firestore metadata.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={openCreateStreamModal}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-[#6366F1] px-4 py-2.5 sm:py-2 text-sm font-medium text-white hover:bg-indigo-500 whitespace-nowrap"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Create New Stream</span>
+                  </button>
+                </div>
+
+                {/* Stream Analytics Summary Cards */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-4">
+                    <p className="text-xs text-[#9CA3AF]">Total Streams Created</p>
+                    <p className="mt-2 font-mono text-2xl font-bold text-[#F9FAFB] tabular-nums">
+                      {streams.length}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-4">
+                    <p className="text-xs text-[#9CA3AF]">Total Audience Views</p>
+                    <p className="mt-2 font-mono text-2xl font-bold text-[#06B6D4] tabular-nums">
+                      {streams.reduce((acc, s) => acc + (s.viewCount || 0), 0)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-4">
+                    <p className="text-xs text-[#9CA3AF]">Total Streaming Hours</p>
+                    <p className="mt-2 font-mono text-2xl font-bold text-[#10B981] tabular-nums">
+                      {(streams.reduce((acc, s) => acc + (s.durationSeconds || 0), 0) / 3600).toFixed(1)}h
+                    </p>
+                  </div>
+                </div>
+
+                {streams.length === 0 ? (
+                  <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-10 text-center space-y-3">
+                    <p className="text-sm text-[#9CA3AF]">No live streams configured yet.</p>
+                    <button
+                      type="button"
+                      onClick={openCreateStreamModal}
+                      className="rounded-lg bg-[#6366F1] px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500"
+                    >
+                      Schedule First Stream
+                    </button>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#111827]">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-white/[0.08] bg-[#090F1C] text-xs text-[#9CA3AF]">
+                        <tr>
+                          <th className="px-4 py-3 font-medium">Stream Title</th>
+                          <th className="px-4 py-3 font-medium">Provider</th>
+                          <th className="px-4 py-3 font-medium">Status</th>
+                          <th className="px-4 py-3 font-medium">Views</th>
+                          <th className="px-4 py-3 font-medium">Duration</th>
+                          <th className="px-4 py-3 font-medium text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.06]">
+                        {streams.map((stream) => (
+                          <tr key={stream.id} className="hover:bg-white/[0.02]">
+                            <td className="px-4 py-3">
+                              <p className="font-medium text-[#F9FAFB]">{stream.title}</p>
+                              <p className="text-xs text-[#9CA3AF] truncate max-w-xs">
+                                {stream.embedUrl}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3 text-xs uppercase font-mono text-[#06B6D4] whitespace-nowrap">
+                              {stream.provider}
+                            </td>
+                            <td className="px-4 py-3 text-xs whitespace-nowrap">
+                              <span
+                                className={`rounded px-2 py-0.5 font-medium ${
+                                  stream.status === 'live'
+                                    ? 'bg-rose-950/60 text-rose-300 animate-pulse'
+                                    : stream.status === 'scheduled'
+                                    ? 'bg-indigo-950/60 text-indigo-300'
+                                    : stream.status === 'ended'
+                                    ? 'bg-emerald-950/60 text-[#10B981]'
+                                    : 'bg-white/10 text-[#9CA3AF]'
+                                }`}
+                              >
+                                {stream.status.toUpperCase()}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-xs font-mono text-[#F9FAFB] tabular-nums whitespace-nowrap">
+                              {stream.viewCount || 0}
+                            </td>
+                            <td className="px-4 py-3 text-xs font-mono text-[#9CA3AF] tabular-nums whitespace-nowrap">
+                              {stream.status === 'live' && stream.startedAt ? (
+                                (() => {
+                                  const elapsed = Math.max(
+                                    0,
+                                    Math.floor((streamNowMs - stream.startedAt.getTime()) / 1000)
+                                  );
+                                  const remaining = Math.max(
+                                    0,
+                                    MAX_LIVE_STREAM_DURATION_SECONDS - elapsed
+                                  );
+                                  const remMins = Math.floor(remaining / 60);
+                                  const remSecs = remaining % 60;
+                                  return (
+                                    <span className="text-amber-300">
+                                      {remMins}m {remSecs < 10 ? '0' : ''}{remSecs}s left
+                                    </span>
+                                  );
+                                })()
+                              ) : (
+                                <>
+                                  {Math.floor((stream.durationSeconds || 0) / 60)}m{' '}
+                                  {(stream.durationSeconds || 0) % 60}s
+                                </>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                {stream.status === 'scheduled' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleStartStreamAction(stream.id)}
+                                    className="rounded-md bg-emerald-950/40 border border-emerald-500/30 px-2 py-1 text-xs font-medium text-emerald-200 hover:bg-emerald-900/50"
+                                  >
+                                    Start
+                                  </button>
+                                )}
+                                {stream.status === 'live' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleEndStreamAction(stream.id)}
+                                    className="rounded-md bg-rose-950/40 border border-rose-500/30 px-2 py-1 text-xs font-medium text-rose-200 hover:bg-rose-900/50"
+                                  >
+                                    End Now
+                                  </button>
+                                )}
+                                {stream.status === 'scheduled' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleCancelStreamAction(stream.id)}
+                                    className="rounded-md bg-white/10 px-2 py-1 text-xs font-medium text-[#D1D5DB] hover:bg-white/20"
+                                  >
+                                    Cancel
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => openEditStreamModal(stream)}
+                                  className="rounded-md p-1.5 text-[#9CA3AF] hover:bg-white/10 hover:text-white"
+                                  title="Edit Stream"
+                                >
+                                  <Edit3 className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setConfirmDelete({
+                                      label: `Delete stream "${stream.title}" permanently?`,
+                                      onConfirm: async () => {
+                                        await deleteLiveStream(stream.id);
+                                        showNotice('success', 'Live stream deleted.');
+                                      }
+                                    })
+                                  }
+                                  className="rounded-md p-1.5 text-rose-400 hover:bg-rose-950/40"
+                                  title="Delete Stream"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                <p className="text-xs text-[#9CA3AF] rounded-xl border border-white/[0.06] bg-[#090F1C] px-4 py-3">
+                  Architecture Note: Video playback uses authorized HTTPS external embeds (YouTube, Twitch, Vimeo) with no video data stored in Firestore. Maximum 90-minute stream duration is enforced via authoritative Firestore timestamps when the public or admin app loads; strict automatic termination while zero browsers are open requires a trusted scheduler such as Firebase Cloud Functions.
+                </p>
+              </div>
+            )}
+
+            {/* TAB 6: CONTACT INQUIRIES */}
             {activeTab === 'inquiries' && (
               <div className="space-y-6">
                 <div>
@@ -1846,6 +2174,152 @@ export function AdminDashboardPage() {
             </div>
             <ProductCard product={previewProduct} />
           </div>
+        </div>
+      )}
+
+      {/* Live Stream Create/Edit Modal */}
+      {streamModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4 backdrop-blur-sm"
+        >
+          <form
+            onSubmit={handleSaveStream}
+            className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-xl border border-white/15 bg-[#111827] p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h2 className="font-display text-lg font-semibold text-[#F9FAFB]">
+                {editingStream ? 'Edit Live Stream' : 'Create Live Stream'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setStreamModalOpen(false)}
+                className="rounded p-1 text-[#9CA3AF] hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#D1D5DB] mb-1">Stream Title</label>
+              <input
+                type="text"
+                required
+                minLength={3}
+                maxLength={160}
+                value={streamTitle}
+                onChange={(e) => setStreamTitle(e.target.value)}
+                placeholder="e.g. Live Coding Q&A: React & Firebase"
+                className="w-full rounded-lg border border-white/10 bg-[#090F1C] px-3 py-2 text-sm text-[#F9FAFB]"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-medium text-[#D1D5DB] mb-1">Streaming Provider</label>
+                <select
+                  value={streamProvider}
+                  onChange={(e) => setStreamProvider(e.target.value as StreamProvider)}
+                  className="w-full rounded-lg border border-white/10 bg-[#090F1C] px-3 py-2 text-sm text-[#F9FAFB]"
+                >
+                  <option value="youtube">YouTube Embed URL</option>
+                  <option value="twitch">Twitch Embed URL</option>
+                  <option value="vimeo">Vimeo Embed URL</option>
+                  <option value="custom">Custom HTTPS Embed URL</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#D1D5DB] mb-1">Initial Status</label>
+                <select
+                  value={streamStatus}
+                  onChange={(e) => setStreamStatus(e.target.value as LiveStreamStatus)}
+                  className="w-full rounded-lg border border-white/10 bg-[#090F1C] px-3 py-2 text-sm text-[#F9FAFB]"
+                >
+                  <option value="scheduled">Scheduled</option>
+                  <option value="live">Live Now</option>
+                  <option value="ended">Ended / Archive</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#D1D5DB] mb-1">
+                Authorized Embed URL (e.g. https://www.youtube.com/embed/... or iframe src)
+              </label>
+              <input
+                type="text"
+                required
+                value={streamEmbedUrl}
+                onChange={(e) => setStreamEmbedUrl(e.target.value)}
+                placeholder="https://www.youtube.com/embed/VIDEO_ID"
+                className="w-full rounded-lg border border-white/10 bg-[#090F1C] px-3 py-2 font-mono text-xs text-[#F9FAFB]"
+              />
+              <p className="mt-1 text-[11px] text-[#9CA3AF]">
+                Must use HTTPS and an authorized domain (youtube.com, twitch.tv, vimeo.com). Max duration enforced at 90 minutes.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#D1D5DB] mb-1">
+                Thumbnail Image URL (Optional)
+              </label>
+              <input
+                type="text"
+                value={streamThumbnailUrl}
+                onChange={(e) => setStreamThumbnailUrl(e.target.value)}
+                placeholder="https://... or /assets/..."
+                className="w-full rounded-lg border border-white/10 bg-[#090F1C] px-3 py-2 text-sm text-[#F9FAFB]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#D1D5DB] mb-1">
+                Scheduled Start Date & Time
+              </label>
+              <input
+                type="datetime-local"
+                value={streamScheduledDate}
+                onChange={(e) => setStreamScheduledDate(e.target.value)}
+                className="w-full rounded-lg border border-white/10 bg-[#090F1C] px-3 py-2 text-sm text-[#F9FAFB]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#D1D5DB] mb-1">
+                Description (min 10 characters)
+              </label>
+              <textarea
+                rows={3}
+                required
+                minLength={10}
+                maxLength={2000}
+                value={streamDescription}
+                onChange={(e) => setStreamDescription(e.target.value)}
+                placeholder="Brief summary of what viewers will learn in this session (at least 10 characters)..."
+                className="w-full rounded-lg border border-white/10 bg-[#090F1C] px-3 py-2 text-sm text-[#F9FAFB]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-3 border-t border-white/10 pt-4">
+              <button
+                type="button"
+                onClick={() => setStreamModalOpen(false)}
+                className="rounded-lg border border-white/15 px-4 py-2 text-xs font-medium text-[#F9FAFB]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingStream}
+                className="rounded-lg bg-[#6366F1] px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-60"
+              >
+                {savingStream ? 'Saving...' : editingStream ? 'Save Changes' : 'Create Stream'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

@@ -25,6 +25,7 @@ import {
 } from './pages/LegalPages';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { LivePage } from './pages/LivePage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -61,6 +62,7 @@ export default function App() {
             <Route element={<PublicLayout />}>
               <Route path="/" element={<HomePage />} />
               <Route path="/coding-notes" element={<CodingNotesPage />} />
+              <Route path="/live" element={<LivePage />} />
               <Route path="/learn/:slug" element={<LearnGuidePage />} />
               <Route path="/affiliate-products" element={<AffiliateProductsPage />} />
               <Route path="/about" element={<AboutPage />} />
