@@ -1275,7 +1275,7 @@ interface StaticNewsIndexRecord {
 let cachedStaticNewsIndex: NewsArticle[] | null = null;
 
 async function loadStaticNewsSearchIndex(): Promise<NewsArticle[]> {
-  if (cachedStaticNewsIndex) return cachedStaticNewsIndex;
+  if (cachedStaticNewsIndex && cachedStaticNewsIndex.length > 0) return cachedStaticNewsIndex;
   if (typeof fetch !== 'function') return [];
   try {
     const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
@@ -1283,7 +1283,7 @@ async function loadStaticNewsSearchIndex(): Promise<NewsArticle[]> {
     if (!res.ok) return [];
     const data = (await res.json()) as { articles?: StaticNewsIndexRecord[] };
     if (!Array.isArray(data?.articles)) return [];
-    cachedStaticNewsIndex = data.articles.map((rec) => {
+    const parsed: NewsArticle[] = data.articles.map((rec): NewsArticle => {
       const pubDate = rec.publishedAt ? new Date(rec.publishedAt) : new Date();
       const updDate = rec.updatedAt ? new Date(rec.updatedAt) : pubDate;
       const category = NEWS_CATEGORIES.includes(rec.category) ? rec.category : 'Technology';
@@ -1318,7 +1318,10 @@ async function loadStaticNewsSearchIndex(): Promise<NewsArticle[]> {
         keywords: Array.isArray(rec.keywords) ? rec.keywords : []
       };
     });
-    return cachedStaticNewsIndex;
+    if (parsed.length > 0) {
+      cachedStaticNewsIndex = parsed;
+    }
+    return parsed;
   } catch {
     return [];
   }
@@ -1328,9 +1331,9 @@ export { scorePublishedArticleMatch };
 
 /**
  * Full-collection search over published articles only.
- * Combines pre-built /news-search-index.json with targeted Firestore queries
- * (searchTokens array-contains + published fallback for articles lacking searchTokens)
- * so search reaches beyond the currently loaded 9-item page while never exposing drafts or scheduled posts.
+ * Combines pre-built /news-search-index.json (uncapped across all published docs at build time)
+ * with targeted Firestore queries (searchTokens array-contains + recent published catch-up)
+ * so search covers archived and newly published stories while never exposing drafts or scheduled posts.
  */
 export async function searchPublishedNews(options: {
   queryText: string;
@@ -1355,7 +1358,7 @@ export async function searchPublishedNews(options: {
               collection(db, 'news'),
               where('status', '==', 'published'),
               where('searchTokens', 'array-contains', primaryToken),
-              limit(30)
+              limit(60)
             )
           );
           for (const docSnap of tokenSnap.docs) {

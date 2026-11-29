@@ -13,14 +13,14 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="/assets/index-CPd4w5xe.js"></script>
+    <script type="module" crossorigin src="/assets/index-DEPciY9z.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-WkwZ5CU-.js">
     <link rel="modulepreload" crossorigin href="/assets/icons-vendor--7HVeVH3.js">
     <link rel="modulepreload" crossorigin href="/assets/react-vendor-BOYCd407.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-auth-CMCWTtuW.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-core-CCPh3lJV.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-firestore-DbZfWLYO.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-B8j4VKLn.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-C0Fxo0eO.css">
       <title>Python Programming: Core Syntax to Object-Oriented Design – Short Study</title>
     <meta name="description" content="Master Python from variables, operators, and control flow through functions, collections, OOP, file handling, and safe exception management." />
     <link rel="canonical" href="https://fartiyal821.github.io/learn/python-programming" />
@@ -39,24 +39,155 @@
   <body class="bg-[#030712] text-[#F9FAFB] antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
     <div id="root">
 <header style="border-bottom:1px solid rgba(255,255,255,0.08);padding:16px 24px">
-        <nav aria-label="Primary">
+        <nav aria-label="Main navigation">
           <a href="/">Short Study</a> ·
-          <a href="/news">Tech News</a> ·
           <a href="/coding-notes">Coding Notes</a> ·
+          <a href="/news">News</a> ·
           <a href="/affiliate-products">Affiliate Products</a> ·
-          <a href="/about">About</a> ·
-          <a href="/contact">Contact</a>
+          <a href="/about">About Us</a> ·
+          <a href="/contact">Contact Us</a>
         </nav>
       </header>
-      <main style="max-width:960px;margin:0 auto;padding:32px 24px">
-        <p>Python</p>
-        <h1>Python Programming: Core Syntax to Object-Oriented Design</h1>
-        <p>Master Python from variables, operators, and control flow through functions, collections, OOP, file handling, and safe exception management.</p>
-        <h2>Core Topics Covered</h2>
-        <ul><li>Introduction to Python, Variables &amp; Data Types</li><li>Operators, Conditionals &amp; Loops</li><li>Functions, Lists, Tuples, Dictionaries &amp; Sets</li><li>Object-Oriented Programming, File Handling &amp; Exceptions</li></ul>
+      <main id="main-content" style="max-width:860px;margin:0 auto;padding:32px 24px">
+        <article>
+          <nav aria-label="Breadcrumb" style="font-size:0.875rem;margin-bottom:16px"><a href="/">Home</a> / <a href="/coding-notes">Coding Notes</a> / <span>Python</span></nav>
+          <p>Python</p>
+          <h1>Python Programming: Core Syntax to Object-Oriented Design</h1>
+          <p>Master Python from variables, operators, and control flow through functions, collections, OOP, file handling, and safe exception management.</p>
+          <section>
+            <h2>Learning Objectives</h2>
+            <ul><li>Understand dynamic variable binding and Python built-in scalar and collection types.</li><li>Write clean conditional logic, deterministic loops, and reusable typed functions.</li><li>Model domain entities using classes, constructors, and encapsulation.</li><li>Safely read/write files using context managers and handle runtime errors explicitly.</li></ul>
+          </section>
+          <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>1. Introduction to Python, Variables &amp; Data Types</h2>
+          <p>Python is a readable, interpreted general-purpose language. Variables act as name references bound to objects in memory. Core primitive types include int (arbitrary precision), float, bool, and immutable str.</p>
+          <h3>Example (Python 3)</h3>
+          <pre><code>course_title = &quot;Computer Science 101&quot;
+enrolled_students = 42
+completion_rate = 0.875
+is_active = True
+
+print(f&quot;{course_title} | {enrolled_students} learners | {completion_rate:.1%}&quot;)</code></pre>
+          <h3>Expected Output</h3>
+          <pre>Computer Science 101 | 42 learners | 87.5%</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Lines 1–4 bind variable names to string, integer, float, and boolean objects without manual type keywords.</li><li>Line 6 evaluates an f-string: {completion_rate:.1%} multiplies 0.875 by 100 and formats it to 1 decimal place with a % suffix.</li><li>print(...) writes the formatted text line to standard output.</li></ol>
+          <p><strong>Real-World Use Case:</strong> Automation scripts, backend web services, data processing pipelines, and rapid algorithm prototyping.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Assuming &quot;10&quot; + 5 coerces automatically like JavaScript; Python raises a TypeError unless you explicitly cast with int(&quot;10&quot;).</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>Given raw_score = &quot;84&quot; and bonus = 6, write a one-line expression that computes the integer sum 90.</p>
+            <details><summary>Show Hint</summary><p>Convert the string to an integer using int(...) before adding.</p></details>
+            <details><summary>Reveal Solution</summary><p>int(raw_score) + bonus</p></details>
+          </div>
+        </section>
+        <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>2. Operators, Conditionals &amp; Loops</h2>
+          <p>Python uses indentation (4 spaces) to define block scope. Use if/elif/else for branching, for loops to iterate sequences or ranges, and while loops when iteration depends on state.</p>
+          <h3>Example (Python 3)</h3>
+          <pre><code>def grade_score(score: int) -&gt; str:
+    if score &gt;= 90:
+        return &quot;A&quot;
+    elif score &gt;= 75:
+        return &quot;B&quot;
+    elif score &gt;= 60:
+        return &quot;C&quot;
+    return &quot;Needs Review&quot;
+
+for attempt, mark in enumerate([68, 82, 94], start=1):
+    print(f&quot;Attempt {attempt}: {grade_score(mark)}&quot;)</code></pre>
+          <h3>Expected Output</h3>
+          <pre>Attempt 1: C
+Attempt 2: B
+Attempt 3: A</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Lines 1–8 define grade_score taking an int and returning a grade string; branches evaluate top-down and return immediately on the first match.</li><li>Line 10 pairs each list element with a 1-based counter using enumerate(..., start=1).</li><li>Line 11 invokes grade_score(mark) inside the f-string and prints one line per attempt.</li></ol>
+          <p><strong>Real-World Use Case:</strong> Validating input thresholds, batch-processing student records, and paginating API responses.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Using float division / when integer floor division // is required, or mutating a list while iterating directly over it.</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>What output is printed if grade_score(75) is called? Which operator checks integer floor division in Python?</p>
+            <details><summary>Show Hint</summary><p>75 satisfies score &gt;= 75 on line 4; floor division uses a doubled slash.</p></details>
+            <details><summary>Reveal Solution</summary><p>grade_score(75) returns &quot;B&quot;. Integer floor division uses the // operator (e.g., 7 // 2 == 3).</p></details>
+          </div>
+        </section>
+        <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>3. Functions, Lists, Tuples, Dictionaries &amp; Sets</h2>
+          <p>Lists are mutable ordered sequences; tuples are immutable fixed records; sets store unique hashable items with O(1) average lookup; dictionaries map keys to values.</p>
+          <h3>Example (Python 3)</h3>
+          <pre><code>def summarize_topics(topics: list[str], scores: dict[str, int]) -&gt; tuple[int, float]:
+    unique_topics = set(topics)
+    total = sum(scores.get(t, 0) for t in unique_topics)
+    avg = total / len(unique_topics) if unique_topics else 0.0
+    return len(unique_topics), avg
+
+print(summarize_topics([&quot;loops&quot;, &quot;loops&quot;, &quot;dicts&quot;], {&quot;loops&quot;: 90, &quot;dicts&quot;: 80}))</code></pre>
+          <h3>Expected Output</h3>
+          <pre>(2, 85.0)</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Line 2 converts the list into a set, eliminating the duplicate &quot;loops&quot; entry.</li><li>Line 3 looks up each unique topic safely via scores.get(t, 0) so missing keys default to 0 instead of raising KeyError.</li><li>Line 4 guards against ZeroDivisionError if unique_topics is empty.</li><li>Line 5 returns a 2-tuple containing the unique topic count (2) and mean score (85.0).</li></ol>
+          <p><strong>Real-World Use Case:</strong> Indexing configuration maps, deduplicating log entries, and returning structured multi-value function results.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Passing a mutable default argument like def add_item(items=[]): instead of items: list[str] | None = None.</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>Why does scores.get(&quot;trees&quot;, 0) prevent a runtime crash compared to scores[&quot;trees&quot;] when &quot;trees&quot; is absent?</p>
+            <details><summary>Show Hint</summary><p>Compare dict lookup methods when a key is not stored in the hash table.</p></details>
+            <details><summary>Reveal Solution</summary><p>scores[&quot;trees&quot;] raises KeyError when the key is missing, whereas scores.get(&quot;trees&quot;, 0) returns the fallback value 0.</p></details>
+          </div>
+        </section>
+        <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>4. Object-Oriented Programming, File Handling &amp; Exceptions</h2>
+          <p>Classes combine data attributes and methods. Always open files using context managers (with open(...) or pathlib.Path helpers) so file descriptors release deterministically, and catch specific exceptions instead of bare except.</p>
+          <h3>Example (Python 3)</h3>
+          <pre><code>from pathlib import Path
+
+class StudyRecord:
+    def __init__(self, topic: str, minutes: int) -&gt; None:
+        self.topic = topic
+        self.minutes = minutes
+
+def load_syllabus(file_path: str) -&gt; str:
+    try:
+        return Path(file_path).read_text(encoding=&quot;utf-8&quot;)
+    except FileNotFoundError:
+        return &quot;Syllabus file is not available yet.&quot;
+
+record = StudyRecord(&quot;Exceptions&quot;, 35)
+print(record.topic, record.minutes, &quot;|&quot;, load_syllabus(&quot;missing.txt&quot;))</code></pre>
+          <h3>Expected Output</h3>
+          <pre>Exceptions 35 | Syllabus file is not available yet.</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Lines 3–6 define StudyRecord with an __init__ constructor storing topic and minutes on the instance (self).</li><li>Lines 8–12 try reading UTF-8 text from file_path; pathlib handles closing the underlying file descriptor automatically.</li><li>Line 11 handles only FileNotFoundError so unexpected permission or encoding errors are never silently swallowed.</li></ol>
+          <p><strong>Real-World Use Case:</strong> Building maintainable CLI utilities, parsing CSV/JSON datasets, and encapsulating business entities.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Using bare except: blocks which swallow KeyboardInterrupt and hide genuine logic bugs.</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>Modify load_syllabus conceptually: what happens if the file exists and contains &quot;Python Basics&quot;?</p>
+            <details><summary>Show Hint</summary><p>Path(file_path).read_text(...) returns the file content before the except block runs.</p></details>
+            <details><summary>Reveal Solution</summary><p>No exception is raised, so load_syllabus returns the string &quot;Python Basics&quot; directly.</p></details>
+          </div>
+        </section>
+          <section style="margin-top:32px">
+          <h2>Topic Questions &amp; Answers</h2>
+          <div><h3>Is Python a good first programming language for school and college students?</h3><p>Yes. Python minimizes syntactic boilerplate so beginners can focus on variables, control flow, functions, and problem decomposition right away.</p></div><div><h3>When should I choose a tuple instead of a list in Python?</h3><p>Use a tuple for fixed-structure records that should not change after creation (such as coordinates or database rows) and a list for homogeneous collections that grow or shrink.</p></div>
+        </section>
+          <section style="margin-top:24px">
+          <h2>Official Documentation References</h2>
+          <ul><li><a href="https://docs.python.org/3/tutorial/index.html" rel="noopener noreferrer">Official Python 3 Tutorial</a></li><li><a href="https://docs.python.org/3/tutorial/datastructures.html" rel="noopener noreferrer">Python Built-in Data Structures</a></li></ul>
+        </section>
+          <section style="margin-top:32px">
+            <h2>Related Learning Resources</h2>
+            <p><a href="/coding-notes?category=Python">Check downloadable PDFs for Python</a></p>
+            <ul><li><a href="/learn/c-programming">C Programming: Memory Model, Pointers &amp; Structures</a> — Build rock-solid systems foundations in C: compilation, scalar types, arrays, functions, pointer arithmetic, and struct memory layout.</li><li><a href="/learn/cpp-object-oriented">C++ Object-Oriented Programming &amp; Polymorphism</a> — Learn C++ data types, references, classes, member initializer constructors, inheritance hierarchies, and runtime virtual polymorphism.</li><li><a href="/learn/web-development">Web Development: Semantic HTML, CSS Layout &amp; JavaScript DOM</a> — Build accessible, responsive websites using semantic HTML5, modern CSS Flexbox/Grid, ES6+ JavaScript, and safe DOM manipulation.</li><li><a href="/learn/computer-science-fundamentals">Computer Science Core: DSA, OS, Databases &amp; Networks</a> — Connect software theory to production engineering across Data Structures, Algorithms, Operating Systems, Relational Databases, and TCP/IP.</li></ul>
+          </section>
+        </article>
       </main>
-      <footer style="border-top:1px solid rgba(255,255,255,0.08);padding:20px 24px;margin-top:40px">
-        <p>© 2026 Short Study · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms</a> · <a href="/disclaimer">Disclaimer</a> · <a href="/affiliate-disclosure">Affiliate Disclosure</a> · <a href="/cookie-policy">Cookie Policy</a></p>
+      <footer style="border-top:1px solid rgba(255,255,255,0.08);padding:24px;margin-top:48px">
+        <nav aria-label="Footer navigation">
+          <p><strong>Explore:</strong> <a href="/coding-notes">Coding Notes</a> · <a href="/news">Short Study News</a> · <a href="/affiliate-products">Affiliate Products</a> · <a href="/learn/python-programming">Python Guide</a> · <a href="/learn/web-development">Web Development</a> · <a href="/learn/computer-science-fundamentals">CS Fundamentals</a></p>
+          <p><strong>Information:</strong> <a href="/about">About Us</a> · <a href="/contact">Contact Us</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms and Conditions</a> · <a href="/disclaimer">Disclaimer</a> · <a href="/affiliate-disclosure">Affiliate Disclosure</a> · <a href="/cookie-policy">Cookie Policy</a></p>
+        </nav>
+        <p>© 2026 Short Study · <a href="mailto:gauravfartiyal751@gmail.com">gauravfartiyal751@gmail.com</a> · <a href="https://www.instagram.com/short__study/" rel="noopener noreferrer">Instagram (@short__study)</a></p>
       </footer>
     </div>
   </body>

@@ -13,14 +13,14 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="/assets/index-CPd4w5xe.js"></script>
+    <script type="module" crossorigin src="/assets/index-DEPciY9z.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-WkwZ5CU-.js">
     <link rel="modulepreload" crossorigin href="/assets/icons-vendor--7HVeVH3.js">
     <link rel="modulepreload" crossorigin href="/assets/react-vendor-BOYCd407.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-auth-CMCWTtuW.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-core-CCPh3lJV.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-firestore-DbZfWLYO.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-B8j4VKLn.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-C0Fxo0eO.css">
       <title>Web Development: Semantic HTML, CSS Layout &amp; JavaScript DOM – Short Study</title>
     <meta name="description" content="Build accessible, responsive websites using semantic HTML5, modern CSS Flexbox/Grid, ES6+ JavaScript, and safe DOM manipulation." />
     <link rel="canonical" href="https://fartiyal821.github.io/learn/web-development" />
@@ -39,24 +39,121 @@
   <body class="bg-[#030712] text-[#F9FAFB] antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
     <div id="root">
 <header style="border-bottom:1px solid rgba(255,255,255,0.08);padding:16px 24px">
-        <nav aria-label="Primary">
+        <nav aria-label="Main navigation">
           <a href="/">Short Study</a> ·
-          <a href="/news">Tech News</a> ·
           <a href="/coding-notes">Coding Notes</a> ·
+          <a href="/news">News</a> ·
           <a href="/affiliate-products">Affiliate Products</a> ·
-          <a href="/about">About</a> ·
-          <a href="/contact">Contact</a>
+          <a href="/about">About Us</a> ·
+          <a href="/contact">Contact Us</a>
         </nav>
       </header>
-      <main style="max-width:960px;margin:0 auto;padding:32px 24px">
-        <p>Web Development</p>
-        <h1>Web Development: Semantic HTML, CSS Layout &amp; JavaScript DOM</h1>
-        <p>Build accessible, responsive websites using semantic HTML5, modern CSS Flexbox/Grid, ES6+ JavaScript, and safe DOM manipulation.</p>
-        <h2>Core Topics Covered</h2>
-        <ul><li>HTML Fundamentals &amp; Accessibility</li><li>CSS Fundamentals &amp; Responsive Web Design</li><li>JavaScript Fundamentals &amp; Safe DOM Manipulation</li></ul>
+      <main id="main-content" style="max-width:860px;margin:0 auto;padding:32px 24px">
+        <article>
+          <nav aria-label="Breadcrumb" style="font-size:0.875rem;margin-bottom:16px"><a href="/">Home</a> / <a href="/coding-notes">Coding Notes</a> / <span>Web Development</span></nav>
+          <p>Web Development</p>
+          <h1>Web Development: Semantic HTML, CSS Layout &amp; JavaScript DOM</h1>
+          <p>Build accessible, responsive websites using semantic HTML5, modern CSS Flexbox/Grid, ES6+ JavaScript, and safe DOM manipulation.</p>
+          <section>
+            <h2>Learning Objectives</h2>
+            <ul><li>Structure web documents semantically for screen readers and search engine crawlers.</li><li>Compose fluid, mobile-first layouts using the CSS box model, Flexbox, and Grid.</li><li>Handle browser events cleanly and update the DOM without introducing XSS risks.</li></ul>
+          </section>
+          <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>1. HTML Fundamentals &amp; Accessibility</h2>
+          <p>HTML defines document meaning. Pair landmark elements (&lt;header&gt;, &lt;nav&gt;, &lt;main&gt;, &lt;article&gt;, &lt;footer&gt;) with one clear &lt;h1&gt; per page and explicit form labels.</p>
+          <h3>Example (HTML5)</h3>
+          <pre><code>&lt;main&gt;
+  &lt;article aria-labelledby=&quot;note-heading&quot;&gt;
+    &lt;h1 id=&quot;note-heading&quot;&gt;Semantic HTML Foundations&lt;/h1&gt;
+    &lt;p&gt;Meaningful tags improve keyboard navigation and SEO indexing.&lt;/p&gt;
+  &lt;/article&gt;
+&lt;/main&gt;</code></pre>
+          <h3>Expected Output</h3>
+          <pre>Renders a primary &lt;main&gt; landmark containing a titled &lt;article&gt; with a level-1 heading (&quot;Semantic HTML Foundations&quot;) and supporting paragraph.</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Line 1 &lt;main&gt; marks the dominant content region so screen-reader &quot;skip to main content&quot; links work properly.</li><li>Line 2 &lt;article aria-labelledby=&quot;note-heading&quot;&gt; links the article region to its heading ID.</li><li>Lines 3–4 define the primary page &lt;h1&gt; and concise body copy.</li></ol>
+          <p><strong>Real-World Use Case:</strong> Accessible web applications, documentation portals, and search-engine-optimized publishing.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Using clickable &lt;div&gt; elements instead of native &lt;button&gt; or &lt;a&gt; tags, breaking keyboard focus and screen readers.</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>Which HTML element should trigger an in-page filter action, and which should navigate to another URL?</p>
+            <details><summary>Show Hint</summary><p>Distinguish between triggering actions and navigating to routes/URLs.</p></details>
+            <details><summary>Reveal Solution</summary><p>Use &lt;button type=&quot;button&quot;&gt; for in-page actions (like toggling filters) and &lt;a href=&quot;...&quot;&gt; for navigating to URLs.</p></details>
+          </div>
+        </section>
+        <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>2. CSS Fundamentals &amp; Responsive Web Design</h2>
+          <p>Set box-sizing: border-box so element widths include padding and borders. Combine Flexbox for navbars/toolbars with CSS Grid for multi-column cards and clamp() for fluid typography.</p>
+          <h3>Example (CSS3)</h3>
+          <pre><code>.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}</code></pre>
+          <h3>Expected Output</h3>
+          <pre>Responsive multi-column grid: 1 column on narrow phones (&lt; 36rem), automatically expanding to 2–3+ equal-width tracks on wider screens with 1.5rem spacing.</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Line 2 activates CSS Grid layout on the container.</li><li>Line 3 tells the browser to pack as many columns &gt;= 18rem wide as fit in the viewport, splitting remaining width equally (1fr).</li><li>Lines 7–9 honor users who disable motion at the OS accessibility level.</li></ol>
+          <p><strong>Real-World Use Case:</strong> Building layouts that adapt seamlessly across smartphones, tablets, laptops, and 4K displays.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Hardcoding fixed pixel widths (width: 1200px) on containers, causing horizontal scrollbars on mobile.</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>What happens on a 320px-wide phone if minmax(18rem, 1fr) is used inside a container with zero padding when 1rem = 16px?</p>
+            <details><summary>Show Hint</summary><p>18rem equals 288px—compare 288px against 320px.</p></details>
+            <details><summary>Reveal Solution</summary><p>Because 288px fits inside 320px, CSS Grid creates 1 column cleanly; on even narrower containers, wrapping with min(18rem, 100%) prevents any horizontal overflow.</p></details>
+          </div>
+        </section>
+        <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>3. JavaScript Fundamentals &amp; Safe DOM Manipulation</h2>
+          <p>Use const and let, attach listeners via addEventListener, and always sanitize or render user-provided strings via textContent instead of innerHTML.</p>
+          <h3>Example (JavaScript ES2022)</h3>
+          <pre><code>const searchInput = document.querySelector(&quot;#note-search&quot;);
+const countLabel = document.querySelector(&quot;#result-count&quot;);
+
+if (searchInput &amp;&amp; countLabel) {
+  searchInput.addEventListener(&quot;input&quot;, (event) =&gt; {
+    const query = event.target.value.trim();
+    countLabel.textContent = query ? `Filtering: ${query}` : &quot;Showing all notes&quot;;
+  });
+}</code></pre>
+          <h3>Expected Output</h3>
+          <pre>Typing &quot;python&quot; into #note-search updates #result-count safely to &quot;Filtering: python&quot;; clearing the input restores &quot;Showing all notes&quot;.</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Lines 1–2 query DOM nodes once and store references in immutable const bindings.</li><li>Line 4 guards against null if an element is absent from the current page.</li><li>Lines 5–8 listen for real-time input events and assign plain text via textContent, preventing HTML script injection.</li></ol>
+          <p><strong>Real-World Use Case:</strong> Client-side filtering, form validation, interactive calculators, and progressive enhancement.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Injecting user input into element.innerHTML, creating Cross-Site Scripting (XSS) vulnerabilities.</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>If a user types &quot;&lt;img src=x onerror=alert(1)&gt;&quot; into #note-search above, does the script execute?</p>
+            <details><summary>Show Hint</summary><p>Look at which DOM property receives the string on line 7.</p></details>
+            <details><summary>Reveal Solution</summary><p>No. Assigning to textContent treats angle brackets as literal characters rather than parsing HTML or executing inline event handlers.</p></details>
+          </div>
+        </section>
+          <section style="margin-top:32px">
+          <h2>Topic Questions &amp; Answers</h2>
+          <div><h3>When should I use CSS Flexbox vs. CSS Grid?</h3><p>Use Flexbox for one-dimensional alignment (a row of buttons or navigation links) and CSS Grid for two-dimensional page structures with rows and columns.</p></div>
+        </section>
+          <section style="margin-top:24px">
+          <h2>Official Documentation References</h2>
+          <ul><li><a href="https://developer.mozilla.org/en-US/docs/Web/HTML" rel="noopener noreferrer">MDN HTML Reference</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout" rel="noopener noreferrer">MDN CSS Grid Layout Guide</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Document_Object_Model" rel="noopener noreferrer">MDN JavaScript &amp; DOM Guide</a></li></ul>
+        </section>
+          <section style="margin-top:32px">
+            <h2>Related Learning Resources</h2>
+            <p><a href="/coding-notes?category=Web%20Development">Check downloadable PDFs for Web Development</a></p>
+            <ul><li><a href="/learn/python-programming">Python Programming: Core Syntax to Object-Oriented Design</a> — Master Python from variables, operators, and control flow through functions, collections, OOP, file handling, and safe exception management.</li><li><a href="/learn/c-programming">C Programming: Memory Model, Pointers &amp; Structures</a> — Build rock-solid systems foundations in C: compilation, scalar types, arrays, functions, pointer arithmetic, and struct memory layout.</li><li><a href="/learn/cpp-object-oriented">C++ Object-Oriented Programming &amp; Polymorphism</a> — Learn C++ data types, references, classes, member initializer constructors, inheritance hierarchies, and runtime virtual polymorphism.</li><li><a href="/learn/computer-science-fundamentals">Computer Science Core: DSA, OS, Databases &amp; Networks</a> — Connect software theory to production engineering across Data Structures, Algorithms, Operating Systems, Relational Databases, and TCP/IP.</li></ul>
+          </section>
+        </article>
       </main>
-      <footer style="border-top:1px solid rgba(255,255,255,0.08);padding:20px 24px;margin-top:40px">
-        <p>© 2026 Short Study · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms</a> · <a href="/disclaimer">Disclaimer</a> · <a href="/affiliate-disclosure">Affiliate Disclosure</a> · <a href="/cookie-policy">Cookie Policy</a></p>
+      <footer style="border-top:1px solid rgba(255,255,255,0.08);padding:24px;margin-top:48px">
+        <nav aria-label="Footer navigation">
+          <p><strong>Explore:</strong> <a href="/coding-notes">Coding Notes</a> · <a href="/news">Short Study News</a> · <a href="/affiliate-products">Affiliate Products</a> · <a href="/learn/python-programming">Python Guide</a> · <a href="/learn/web-development">Web Development</a> · <a href="/learn/computer-science-fundamentals">CS Fundamentals</a></p>
+          <p><strong>Information:</strong> <a href="/about">About Us</a> · <a href="/contact">Contact Us</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms and Conditions</a> · <a href="/disclaimer">Disclaimer</a> · <a href="/affiliate-disclosure">Affiliate Disclosure</a> · <a href="/cookie-policy">Cookie Policy</a></p>
+        </nav>
+        <p>© 2026 Short Study · <a href="mailto:gauravfartiyal751@gmail.com">gauravfartiyal751@gmail.com</a> · <a href="https://www.instagram.com/short__study/" rel="noopener noreferrer">Instagram (@short__study)</a></p>
       </footer>
     </div>
   </body>

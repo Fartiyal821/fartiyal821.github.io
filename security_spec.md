@@ -3,9 +3,9 @@
 ## 1. Data Invariants
 
 1. **Default Deny**: Every unmatched path is denied (`read, write: if false`).
-2. **Admin Verification**: Administrative actions require `request.auth != null`, `request.auth.token.email_verified == true`, and either membership in `/admins/{request.auth.uid}` or the bootstrapped owner email (`gauravfartiyal751@gmail.com`) with verified email claim.
-3. **Publication Gate (`coding_notes` & `affiliate_products`)**: Public visitors (`get` and `list`) can ONLY read documents where `resource.data.isPublished == true`. Unpublished drafts are strictly readable only by admins.
-4. **Publication Gate (`news`)**: Public visitors (`get` and `list`) can ONLY read documents where `resource.data.status == 'published'`. Both `draft` and `scheduled` articles are completely blocked from public `get` and `list` queries.
+2. **Admin Verification**: Administrative actions require `request.auth != null`, `request.auth.token.email_verified == true`, and either membership in `/admins/{request.auth.uid}` or the bootstrapped owner email (`gauravfartiyal751@gmail.com`) with verified email claim (`isAdmin()`).
+3. **Publication Gate (`coding_notes` & `affiliate_products`)**: Public visitors (`get` and `list`) can ONLY read documents where `resource.data.isPublished == true`. Unpublished drafts are strictly readable (`get` and `list`) only by verified admins (`isAdmin()`).
+4. **Publication Gate (`news`)**: Public visitors (`get` and `list`) can ONLY read documents where `resource.data.status == 'published'`. Both `draft` and `scheduled` articles are completely blocked from public `get` and `list` queries, while verified admins (`isAdmin()`) may list and manage all editorial statuses (`published`, `draft`, `scheduled`). Only the bootstrapped owner may list/manage `/admins`.
 5. **News State & Media Validation**:
    - `status == 'published'` requires `publishedAt is timestamp` and `scheduledAt == null`.
    - `status == 'scheduled'` requires `scheduledAt is timestamp` and `publishedAt == null`.

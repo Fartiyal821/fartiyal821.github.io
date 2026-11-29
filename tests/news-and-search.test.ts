@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { buildNewsSearchIndexJson } from '../scripts/seo-artifacts.mjs';
 import { CURRICULUM_MODULES } from '../src/data/curriculumContent';
 import {
   buildNewsSearchTokens,
@@ -43,6 +44,32 @@ function makeArticle(overrides: Partial<NewsArticle> = {}): NewsArticle {
     searchTokens: ['typescript', 'compiler', 'performance', 'native', 'monorepos'],
     ...overrides
   };
+}
+
+function filterAndRankArticles(
+  staticItems: NewsArticle[],
+  liveItems: NewsArticle[],
+  queryText: string,
+  category: string = 'All'
+): NewsArticle[] {
+  const byKey = new Map<string, NewsArticle>();
+  for (const item of staticItems) {
+    if (item.status === 'published') byKey.set(item.slug || item.id, item);
+  }
+  for (const item of liveItems) {
+    if (item.status === 'published') byKey.set(item.slug || item.id, item);
+  }
+
+  const terms = normalizeSearchQueryTerms(queryText);
+  return Array.from(byKey.values())
+    .filter((item) => item.status === 'published' && (category === 'All' || item.category === category))
+    .map((item) => ({ item, score: scorePublishedArticleMatch(item, queryText, terms) }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return (b.item.publishedAt?.getTime() || 0) - (a.item.publishedAt?.getTime() || 0);
+    })
+    .map((entry) => entry.item);
 }
 
 test('parseProseToBlocks parses Markdown headings, lists, quotes, code fences, and paragraphs', () => {
@@ -104,6 +131,103 @@ test('buildNewsSearchTokens normalizes, prioritizes keywords, strips stop words,
   assert.ok(!tokens.includes('the'));
   assert.ok(!tokens.includes('how'));
   assert.ok(tokens.length <= 50);
+});
+
+test('search matches title, keyword, category, and older archived articles while excluding drafts, scheduled posts, and duplicates', () => {
+  const olderArchiveArticle = makeArticle({
+    id: 'arch-001',
+    slug: 'older-linux-kernel-scheduler-notes',
+    title: 'Linux Kernel Scheduler Latency Notes',
+    category: 'Technology',
+    keywords: ['Linux', 'Kernel', 'EEVDF'],
+    publishedAt: new Date('2025-01-15T10:00:00Z')
+  });
+
+  const duplicateInLive = makeArticle({
+    id: 'arch-001-live',
+    slug: 'older-linux-kernel-scheduler-notes',
+    title: 'Linux Kernel Scheduler Latency Notes',
+    category: 'Technology',
+    keywords: ['Linux', 'Kernel', 'EEVDF'],
+    publishedAt: new Date('2025-01-15T10:00:00Z')
+  });
+
+  const cybersecurityMatch = makeArticle({
+    id: 'sec-1',
+    slug: 'oauth-token-rotation-guidance',
+    title: 'OAuth Token Rotation Checklist',
+    category: 'Cybersecurity',
+    keywords: ['Security', 'OAuth', 'Linux']
+  });
+
+  const draftLeak = makeArticle({
+    id: 'draft-1',
+    slug: 'unreleased-linux-post',
+    title: 'Linux Kernel Unreleased Draft',
+    status: 'draft',
+    publishedAt: null
+  });
+
+  const scheduledLeak = makeArticle({
+    id: 'sched-1',
+    slug: 'future-linux-post',
+    title: 'Linux Kernel Scheduled Post',
+    status: 'scheduled',
+    publishedAt: null,
+    scheduledAt: new Date('2027-01-01T10:00:00Z')
+  });
+
+  // Search by keyword across All categories -> matches older archive + cybersecurity, deduplicated, no draft/scheduled
+  const allMatches = filterAndRankArticles(
+    [olderArchiveArticle, draftLeak],
+    [duplicateInLive, cybersecurityMatch, scheduledLeak],
+    'linux'
+  );
+  assert.equal(allMatches.length, 2);
+  assert.deepEqual(
+    allMatches.map((a) => a.slug).sort(),
+    ['oauth-token-rotation-guidance', 'older-linux-kernel-scheduler-notes']
+  );
+
+  // Category filter narrows strictly to matching category
+  const secMatches = filterAndRankArticles(
+    [olderArchiveArticle],
+    [cybersecurityMatch],
+    'linux',
+    'Cybersecurity'
+  );
+  assert.equal(secMatches.length, 1);
+  assert.equal(secMatches[0].slug, 'oauth-token-rotation-guidance');
+
+  // Pagination slicing preserves deterministic page chunks over large result sets
+  const manyMatches = Array.from({ length: 27 }, (_, idx) =>
+    makeArticle({
+      id: `pg-${idx}`,
+      slug: `rust-async-benchmark-${idx}`,
+      title: `Rust Async Runtime Benchmark Part ${idx}`
+    })
+  );
+  const ranked = filterAndRankArticles(manyMatches, [], 'rust async');
+  assert.equal(ranked.length, 27);
+  assert.equal(ranked.slice(0, 12).length, 12);
+  assert.equal(ranked.slice(0, 24).length, 24);
+});
+
+test('buildNewsSearchIndexJson indexes more than 500 published articles without truncation', () => {
+  const bulk = Array.from({ length: 625 }, (_, i) => ({
+    id: `bulk-${i}`,
+    slug: `published-note-entry-${i}`,
+    title: `Published Entry ${i}`,
+    excerpt: `Summary for entry ${i}.`,
+    category: 'Programming',
+    author: 'Short Study Editorial',
+    status: i === 624 ? 'draft' : 'published',
+    publishedAt: i === 624 ? null : '2026-11-01T00:00:00Z'
+  }));
+
+  const index = buildNewsSearchIndexJson(bulk);
+  assert.equal(index.count, 624);
+  assert.equal(index.articles.length, 624);
 });
 
 test('scorePublishedArticleMatch strictly returns 0 for draft and scheduled articles', () => {

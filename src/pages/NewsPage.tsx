@@ -14,6 +14,7 @@ import {
 import { NEWS_CATEGORIES, SITE_ORIGIN, type NewsArticle, type NewsCategory } from '../types';
 
 const PAGE_SIZE = 9;
+const SEARCH_PAGE_SIZE = 12;
 
 export function NewsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -35,6 +36,7 @@ export function NewsPage() {
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<NewsArticle[] | null>(null);
+  const [searchVisibleCount, setSearchVisibleCount] = useState(SEARCH_PAGE_SIZE);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
 
@@ -91,6 +93,7 @@ export function NewsPage() {
     let cancelled = false;
     setSearching(true);
     setSearchError('');
+    setSearchVisibleCount(SEARCH_PAGE_SIZE);
 
     const timer = setTimeout(() => {
       void searchPublishedNews({
@@ -167,7 +170,12 @@ export function NewsPage() {
   };
 
   const isSearchActive = Boolean(searchQuery.trim());
-  const displayedArticles = isSearchActive ? searchResults ?? [] : articles;
+  const allSearchMatches = searchResults ?? [];
+  const displayedArticles = isSearchActive
+    ? allSearchMatches.slice(0, searchVisibleCount)
+    : articles;
+  const totalDisplayedCount = isSearchActive ? allSearchMatches.length : articles.length;
+  const hasMoreSearchResults = isSearchActive && allSearchMatches.length > displayedArticles.length;
 
   const showFeaturedSection =
     selectedCategory === 'All' && !isSearchActive && featuredArticles.length > 0;
@@ -234,9 +242,9 @@ export function NewsPage() {
             ) : (
               <>
                 <span className="font-mono font-semibold text-[#F9FAFB]">
-                  {displayedArticles.length}
+                  {totalDisplayedCount}
                 </span>{' '}
-                {displayedArticles.length === 1 ? 'published article' : 'published articles'}
+                {totalDisplayedCount === 1 ? 'published article' : 'published articles'}
                 {isSearchActive ? ' matched' : ''}
               </>
             )}
@@ -365,8 +373,8 @@ export function NewsPage() {
                   </h2>
                   {isSearchActive && (
                     <span className="font-mono text-xs text-[#9CA3AF] tabular-nums">
-                      {displayedArticles.length}{' '}
-                      {displayedArticles.length === 1 ? 'result' : 'results'} across published news
+                      {totalDisplayedCount}{' '}
+                      {totalDisplayedCount === 1 ? 'result' : 'results'} across published news
                     </span>
                   )}
                 </div>
@@ -389,6 +397,18 @@ export function NewsPage() {
                         className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#111827] px-5 py-2.5 text-sm font-medium text-[#F9FAFB] hover:border-indigo-400/50 hover:bg-[#090F1C] disabled:opacity-60 transition-colors"
                       >
                         {loadingMore ? 'Loading more articles...' : 'Load More Articles'}
+                      </button>
+                    </div>
+                  )}
+
+                  {hasMoreSearchResults && (
+                    <div className="flex justify-center pt-4">
+                      <button
+                        type="button"
+                        onClick={() => setSearchVisibleCount((prev) => prev + SEARCH_PAGE_SIZE)}
+                        className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#111827] px-5 py-2.5 text-sm font-medium text-[#F9FAFB] hover:border-indigo-400/50 hover:bg-[#090F1C] transition-colors"
+                      >
+                        Show More Search Results ({allSearchMatches.length - displayedArticles.length} remaining)
                       </button>
                     </div>
                   )}

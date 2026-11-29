@@ -13,14 +13,14 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="/assets/index-CPd4w5xe.js"></script>
+    <script type="module" crossorigin src="/assets/index-DEPciY9z.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-WkwZ5CU-.js">
     <link rel="modulepreload" crossorigin href="/assets/icons-vendor--7HVeVH3.js">
     <link rel="modulepreload" crossorigin href="/assets/react-vendor-BOYCd407.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-auth-CMCWTtuW.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-core-CCPh3lJV.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-firestore-DbZfWLYO.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-B8j4VKLn.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-C0Fxo0eO.css">
       <title>C Programming: Memory Model, Pointers &amp; Structures – Short Study</title>
     <meta name="description" content="Build rock-solid systems foundations in C: compilation, scalar types, arrays, functions, pointer arithmetic, and struct memory layout." />
     <link rel="canonical" href="https://fartiyal821.github.io/learn/c-programming" />
@@ -39,24 +39,140 @@
   <body class="bg-[#030712] text-[#F9FAFB] antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
     <div id="root">
 <header style="border-bottom:1px solid rgba(255,255,255,0.08);padding:16px 24px">
-        <nav aria-label="Primary">
+        <nav aria-label="Main navigation">
           <a href="/">Short Study</a> ·
-          <a href="/news">Tech News</a> ·
           <a href="/coding-notes">Coding Notes</a> ·
+          <a href="/news">News</a> ·
           <a href="/affiliate-products">Affiliate Products</a> ·
-          <a href="/about">About</a> ·
-          <a href="/contact">Contact</a>
+          <a href="/about">About Us</a> ·
+          <a href="/contact">Contact Us</a>
         </nav>
       </header>
-      <main style="max-width:960px;margin:0 auto;padding:32px 24px">
-        <p>C Programming</p>
-        <h1>C Programming: Memory Model, Pointers &amp; Structures</h1>
-        <p>Build rock-solid systems foundations in C: compilation, scalar types, arrays, functions, pointer arithmetic, and struct memory layout.</p>
-        <h2>Core Topics Covered</h2>
-        <ul><li>Introduction to C, Data Types &amp; Operators</li><li>Conditionals, Loops, Arrays &amp; Functions</li><li>Pointers &amp; Structures</li></ul>
+      <main id="main-content" style="max-width:860px;margin:0 auto;padding:32px 24px">
+        <article>
+          <nav aria-label="Breadcrumb" style="font-size:0.875rem;margin-bottom:16px"><a href="/">Home</a> / <a href="/coding-notes">Coding Notes</a> / <span>C Programming</span></nav>
+          <p>C Programming</p>
+          <h1>C Programming: Memory Model, Pointers &amp; Structures</h1>
+          <p>Build rock-solid systems foundations in C: compilation, scalar types, arrays, functions, pointer arithmetic, and struct memory layout.</p>
+          <section>
+            <h2>Learning Objectives</h2>
+            <ul><li>Trace the four stages of C compilation from preprocessor to executable binary.</li><li>Pass arrays safely to functions by pairing pointers with explicit element counts.</li><li>Understand stack vs. heap memory, pointer dereferencing, and malloc/free discipline.</li><li>Model structured records cleanly with typedef struct and const pointers.</li></ul>
+          </section>
+          <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>1. Introduction to C, Data Types &amp; Operators</h2>
+          <p>C gives programmers direct control over memory and CPU instructions. Fundamental types include int, char, float, double, and size_t for array sizes and byte counts.</p>
+          <h3>Example (C11)</h3>
+          <pre><code>#include &lt;stdio.h&gt;
+
+int main(void) {
+    int modules = 9;
+    double progress = 75.5;
+    printf(&quot;Completed %d modules (%.1f%%)\n&quot;, modules, progress);
+    return 0;
+}</code></pre>
+          <h3>Expected Output</h3>
+          <pre>Completed 9 modules (75.5%)</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Line 1 includes &lt;stdio.h&gt; so the compiler knows the signature of printf.</li><li>Line 3 marks the entry point returning an exit status int to the operating system.</li><li>Lines 4–5 declare stack-allocated int and double variables with explicit initial values.</li><li>Line 6 formats %d (signed decimal int), %.1f (double with 1 decimal place), and %% (a literal percent sign).</li></ol>
+          <p><strong>Real-World Use Case:</strong> Operating system kernels, embedded microcontrollers, compilers, and high-throughput database engines.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Reading uninitialized local variables on the stack, which contain indeterminate garbage values.</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>Why do we write %% instead of a single % inside printf(&quot;... (%.1f%%)\n&quot;, ...)?</p>
+            <details><summary>Show Hint</summary><p>printf treats % as the start of a format specifier.</p></details>
+            <details><summary>Reveal Solution</summary><p>A single % begins a format placeholder like %d or %f; doubling it as %% instructs printf to output a literal percent character.</p></details>
+          </div>
+        </section>
+        <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>2. Conditionals, Loops, Arrays &amp; Functions</h2>
+          <p>Arrays store elements contiguously in memory. Because C decays arrays into pointers when passed to functions, always pass the array length as a separate size_t parameter.</p>
+          <h3>Example (C11)</h3>
+          <pre><code>#include &lt;stddef.h&gt;
+#include &lt;stdio.h&gt;
+
+int find_max(const int *arr, size_t len) {
+    int max_val = arr[0];
+    for (size_t i = 1; i &lt; len; i++) {
+        if (arr[i] &gt; max_val) {
+            max_val = arr[i];
+        }
+    }
+    return max_val;
+}
+
+int main(void) {
+    int nums[] = {14, 42, 27, 9};
+    printf(&quot;Max: %d\n&quot;, find_max(nums, 4));
+    return 0;
+}</code></pre>
+          <h3>Expected Output</h3>
+          <pre>Max: 42</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Line 4 marks arr as const int * so find_max cannot accidentally modify the caller’s array.</li><li>Line 5 initializes max_val to the first element (assuming len &gt;= 1).</li><li>Lines 6–10 iterate indices 1 through len - 1 sequentially, updating max_val whenever a larger integer is seen.</li><li>Line 16 passes both the array (which decays to &amp;nums[0]) and its element count 4.</li></ol>
+          <p><strong>Real-World Use Case:</strong> Signal processing buffers, sensor telemetry arrays, and low-overhead numeric loops.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Writing past index len - 1 (buffer overflow), causing undefined behavior or memory corruption.</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>What expression computes the element count of a local array int nums[] = {14, 42, 27, 9}; inside the same scope without hardcoding 4?</p>
+            <details><summary>Show Hint</summary><p>Divide the total byte size of the array by the byte size of one element.</p></details>
+            <details><summary>Reveal Solution</summary><p>sizeof(nums) / sizeof(nums[0])</p></details>
+          </div>
+        </section>
+        <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>3. Pointers &amp; Structures</h2>
+          <p>A pointer variable stores a memory address (&amp; obtains an address; * dereferences it). Structures combine related fields under one type name and use -&gt; when accessed through a pointer.</p>
+          <h3>Example (C11)</h3>
+          <pre><code>#include &lt;stdio.h&gt;
+
+typedef struct {
+    int id;
+    char section;
+} Learner;
+
+void print_learner(const Learner *l) {
+    if (!l) return;
+    printf(&quot;Learner #%d (Section %c)\n&quot;, l-&gt;id, l-&gt;section);
+}
+
+int main(void) {
+    Learner student = {104, &#39;B&#39;};
+    print_learner(&amp;student);
+    return 0;
+}</code></pre>
+          <h3>Expected Output</h3>
+          <pre>Learner #104 (Section B)</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Lines 3–6 define a composite struct aliased as Learner via typedef.</li><li>Line 9 performs a defensive NULL check before dereferencing l.</li><li>Line 10 uses the arrow operator l-&gt;id, equivalent to (*l).id.</li><li>Line 15 passes the address &amp;student so no full struct copy is needed.</li></ol>
+          <p><strong>Real-World Use Case:</strong> Implementing linked lists, device driver descriptors, and network packet headers.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Returning a pointer to a local stack variable after the function returns (dangling pointer).</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>How would you access the id field if l were passed by value (Learner l) instead of a pointer?</p>
+            <details><summary>Show Hint</summary><p>Direct struct values use dot syntax instead of the arrow operator.</p></details>
+            <details><summary>Reveal Solution</summary><p>l.id</p></details>
+          </div>
+        </section>
+          <section style="margin-top:32px">
+          <h2>Topic Questions &amp; Answers</h2>
+          <div><h3>Why do computer science programs still teach C first?</h3><p>C reveals how variables, arrays, strings, call stacks, and heap allocation actually work in hardware memory—knowledge that transfers to every higher-level language.</p></div><div><h3>What compiler flags should beginners enable when compiling C?</h3><p>Compile with gcc -Wall -Wextra -std=c11 so the compiler warns about uninitialized variables, signed/unsigned mismatches, and missing return values.</p></div>
+        </section>
+          <section style="margin-top:24px">
+          <h2>Official Documentation References</h2>
+          <ul><li><a href="https://en.cppreference.com/w/c" rel="noopener noreferrer">cppreference C Language Reference</a></li><li><a href="https://en.cppreference.com/w/c/io" rel="noopener noreferrer">cppreference C Standard Input/Output (&lt;stdio.h&gt;)</a></li></ul>
+        </section>
+          <section style="margin-top:32px">
+            <h2>Related Learning Resources</h2>
+            <p><a href="/coding-notes?category=C%20Programming">Check downloadable PDFs for C Programming</a></p>
+            <ul><li><a href="/learn/python-programming">Python Programming: Core Syntax to Object-Oriented Design</a> — Master Python from variables, operators, and control flow through functions, collections, OOP, file handling, and safe exception management.</li><li><a href="/learn/cpp-object-oriented">C++ Object-Oriented Programming &amp; Polymorphism</a> — Learn C++ data types, references, classes, member initializer constructors, inheritance hierarchies, and runtime virtual polymorphism.</li><li><a href="/learn/web-development">Web Development: Semantic HTML, CSS Layout &amp; JavaScript DOM</a> — Build accessible, responsive websites using semantic HTML5, modern CSS Flexbox/Grid, ES6+ JavaScript, and safe DOM manipulation.</li><li><a href="/learn/computer-science-fundamentals">Computer Science Core: DSA, OS, Databases &amp; Networks</a> — Connect software theory to production engineering across Data Structures, Algorithms, Operating Systems, Relational Databases, and TCP/IP.</li></ul>
+          </section>
+        </article>
       </main>
-      <footer style="border-top:1px solid rgba(255,255,255,0.08);padding:20px 24px;margin-top:40px">
-        <p>© 2026 Short Study · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms</a> · <a href="/disclaimer">Disclaimer</a> · <a href="/affiliate-disclosure">Affiliate Disclosure</a> · <a href="/cookie-policy">Cookie Policy</a></p>
+      <footer style="border-top:1px solid rgba(255,255,255,0.08);padding:24px;margin-top:48px">
+        <nav aria-label="Footer navigation">
+          <p><strong>Explore:</strong> <a href="/coding-notes">Coding Notes</a> · <a href="/news">Short Study News</a> · <a href="/affiliate-products">Affiliate Products</a> · <a href="/learn/python-programming">Python Guide</a> · <a href="/learn/web-development">Web Development</a> · <a href="/learn/computer-science-fundamentals">CS Fundamentals</a></p>
+          <p><strong>Information:</strong> <a href="/about">About Us</a> · <a href="/contact">Contact Us</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms and Conditions</a> · <a href="/disclaimer">Disclaimer</a> · <a href="/affiliate-disclosure">Affiliate Disclosure</a> · <a href="/cookie-policy">Cookie Policy</a></p>
+        </nav>
+        <p>© 2026 Short Study · <a href="mailto:gauravfartiyal751@gmail.com">gauravfartiyal751@gmail.com</a> · <a href="https://www.instagram.com/short__study/" rel="noopener noreferrer">Instagram (@short__study)</a></p>
       </footer>
     </div>
   </body>

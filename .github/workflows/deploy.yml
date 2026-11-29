@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Verify Build, SEO Artifacts & Live Site
 
 on:
   push:
@@ -6,13 +6,18 @@ on:
   pull_request:
     branches: [ main, master ]
 
+# Single Pages deployment strategy: GitHub Pages publishes from main branch /docs.
+# This workflow validates dependencies, TypeScript, Firestore rules, tests, strict SEO artifacts,
+# and live production endpoints without introducing a competing deployment mechanism.
 permissions:
   contents: read
-  pages: write
-  id-token: write
+
+concurrency:
+  group: shortstudy-verify-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build-and-test:
+  build-and-verify:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -22,10 +27,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: 'npm'
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
 
       - name: Run typecheck and lint
         run: npm run lint
@@ -36,16 +40,127 @@ jobs:
       - name: Run automated test suite
         run: npm test
 
-      - name: Build production site
+      - name: Build production site and complete SEO artifacts
+        env:
+          REQUIRE_COMPLETE_SITEMAP: 'true'
         run: npm run build:gh-pages
 
-      - name: Verify docs output
+      - name: Verify docs output, sitemap XML & asset integrity
         run: |
-          test -f docs/index.html
-          test -f docs/404.html
-          test -f docs/sitemap.xml
-          test -f docs/news-search-index.json
-          test -f docs/robots.txt
-          test -f docs/.nojekyll
-          ! grep -q "/Shortstudy/" docs/index.html
-          echo "Build verification passed successfully."
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import path from "node:path";
+            import { validateSitemapXml, validateNewsSearchIndex } from "./scripts/seo-artifacts.mjs";
+
+            const required = [
+              "docs/index.html",
+              "docs/404.html",
+              "docs/sitemap.xml",
+              "docs/news-search-index.json",
+              "docs/robots.txt",
+              "docs/.nojekyll",
+              "docs/news/index.html",
+              "docs/coding-notes/index.html",
+              "docs/about/index.html",
+              "docs/privacy-policy/index.html",
+              "docs/learn/python-programming/index.html"
+            ];
+            for (const f of required) {
+              if (!fs.existsSync(f)) throw new Error(`Missing build artifact: ${f}`);
+            }
+
+            const indexHtml = fs.readFileSync("docs/index.html", "utf8");
+            if (indexHtml.includes("/Shortstudy/")) {
+              throw new Error("Unexpected /Shortstudy/ base path in docs/index.html");
+            }
+            const jsMatches = [...indexHtml.matchAll(/src="(\/assets\/[^"]+\.js)"/g)].map(m => m[1]);
+            const cssMatches = [...indexHtml.matchAll(/href="(\/assets\/[^"]+\.css)"/g)].map(m => m[1]);
+            if (jsMatches.length === 0 || cssMatches.length === 0) {
+              throw new Error("Missing built JS or CSS asset references in docs/index.html");
+            }
+            for (const assetUrl of [...jsMatches, ...cssMatches]) {
+              const diskPath = path.join("docs", assetUrl.replace(/^\//, ""));
+              if (!fs.existsSync(diskPath)) throw new Error(`Missing asset on disk: ${diskPath}`);
+            }
+
+            const html404 = fs.readFileSync("docs/404.html", "utf8");
+            if (!html404.includes("noindex, nofollow")) {
+              throw new Error("docs/404.html must include robots noindex, nofollow");
+            }
+
+            const searchIdx = JSON.parse(fs.readFileSync("docs/news-search-index.json", "utf8"));
+            validateNewsSearchIndex(searchIdx);
+
+            const sitemapXml = fs.readFileSync("docs/sitemap.xml", "utf8");
+            validateSitemapXml(sitemapXml, {
+              expectedArticleSlugs: searchIdx.articles.map(a => a.slug)
+            });
+
+            for (const article of searchIdx.articles) {
+              const articleFile = path.join("docs", "news", article.slug, "index.html");
+              if (!fs.existsSync(articleFile)) {
+                throw new Error(`Missing static article HTML: ${articleFile}`);
+              }
+            }
+            console.log(`Verified ${searchIdx.articles.length} static news articles and ${jsMatches.length + cssMatches.length} entry assets.`);
+          '
+
+  verify-live-site:
+    needs: build-and-verify
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Wait briefly for GitHub Pages CDN sync
+        run: sleep 20
+
+      - name: Verify live HTTPS endpoints and assets
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const ORIGIN = "https://fartiyal821.github.io";
+            const searchIdx = JSON.parse(fs.readFileSync("docs/news-search-index.json", "utf8"));
+            const routes = [
+              "/",
+              "/news",
+              "/coding-notes",
+              "/about",
+              "/privacy-policy",
+              "/learn/python-programming",
+              ...(searchIdx.articles[0] ? [`/news/${searchIdx.articles[0].slug}`] : [])
+            ];
+
+            for (const route of routes) {
+              const res = await fetch(`${ORIGIN}${route}`, { redirect: "follow" });
+              if (!res.ok) {
+                throw new Error(`Live route ${route} returned HTTP ${res.status}`);
+              }
+              const html = await res.text();
+              if (html.includes("/Shortstudy/")) {
+                throw new Error(`Unexpected /Shortstudy/ path found on live route ${route}`);
+              }
+              if (route === "/") {
+                const assets = [
+                  ...[...html.matchAll(/src="(\/assets\/[^"]+\.js)"/g)].map(m => m[1]),
+                  ...[...html.matchAll(/href="(\/assets\/[^"]+\.css)"/g)].map(m => m[1])
+                ];
+                for (const asset of assets) {
+                  const assetRes = await fetch(`${ORIGIN}${asset}`, { method: "HEAD" });
+                  if (!assetRes.ok) {
+                    throw new Error(`Live asset ${asset} returned HTTP ${assetRes.status}`);
+                  }
+                }
+              }
+              console.log(`OK ${res.status}: ${ORIGIN}${route}`);
+            }
+
+            const sitemapRes = await fetch(`${ORIGIN}/sitemap.xml`);
+            if (!sitemapRes.ok) throw new Error(`Live /sitemap.xml returned HTTP ${sitemapRes.status}`);
+            const sitemapText = await sitemapRes.text();
+            if (!sitemapText.includes("http://www.sitemaps.org/schemas/sitemap/0.9")) {
+              throw new Error("Live /sitemap.xml missing official sitemaps.org namespace");
+            }
+            console.log("Live sitemap and route verification passed.");
+          '

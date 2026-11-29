@@ -27,7 +27,10 @@ export function NewsCard({ article, featuredVariant = false }: NewsCardProps) {
           : 'border-white/[0.08] hover:border-white/25'
       }`}
     >
-      <Link to={`/news/${article.slug}`} className="block focus:outline-none">
+      <Link
+        to={`/news/${article.slug}`}
+        className="block focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#6366F1]"
+      >
         <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/[0.06] bg-[#090F1C]">
           {hasImage ? (
             <img

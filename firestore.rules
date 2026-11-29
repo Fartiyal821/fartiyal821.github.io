@@ -354,7 +354,7 @@ service cloud.firestore {
 
     match /coding_notes/{noteId} {
       allow get: if isValidId(noteId) && (existing().isPublished == true || isAdmin());
-      allow list: if existing().isPublished == true || isBootstrappedOwner();
+      allow list: if existing().isPublished == true || isAdmin();
       allow create: if isValidId(noteId) &&
         isAdmin() &&
         isValidCodingNote(incoming()) &&
@@ -376,7 +376,7 @@ service cloud.firestore {
 
     match /affiliate_products/{productId} {
       allow get: if isValidId(productId) && (existing().isPublished == true || isAdmin());
-      allow list: if existing().isPublished == true || isBootstrappedOwner();
+      allow list: if existing().isPublished == true || isAdmin();
       allow create: if isValidId(productId) &&
         isAdmin() &&
         isValidAffiliateProduct(incoming()) &&
@@ -399,7 +399,7 @@ service cloud.firestore {
 
     match /media_files/{fileId} {
       allow get: if isValidId(fileId) && isAdmin();
-      allow list: if isBootstrappedOwner();
+      allow list: if isAdmin();
       allow create: if isValidId(fileId) &&
         isAdmin() &&
         isValidMediaFile(incoming()) &&
@@ -434,7 +434,7 @@ service cloud.firestore {
 
     match /contact_messages/{messageId} {
       allow get: if isValidId(messageId) && isAdmin();
-      allow list: if isBootstrappedOwner();
+      allow list: if isAdmin();
       allow create: if isValidId(messageId) &&
         isValidContactMessage(incoming()) &&
         incoming().status == 'new' &&
@@ -449,7 +449,7 @@ service cloud.firestore {
 
     match /news/{articleId} {
       allow get: if isValidId(articleId) && (existing().status == 'published' || isAdmin());
-      allow list: if existing().status == 'published' || isBootstrappedOwner();
+      allow list: if existing().status == 'published' || isAdmin();
       allow create: if isValidId(articleId) &&
         isAdmin() &&
         isValidNewsArticle(incoming()) &&

@@ -13,14 +13,14 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="/assets/index-CPd4w5xe.js"></script>
+    <script type="module" crossorigin src="/assets/index-DEPciY9z.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-WkwZ5CU-.js">
     <link rel="modulepreload" crossorigin href="/assets/icons-vendor--7HVeVH3.js">
     <link rel="modulepreload" crossorigin href="/assets/react-vendor-BOYCd407.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-auth-CMCWTtuW.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-core-CCPh3lJV.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-firestore-DbZfWLYO.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-B8j4VKLn.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-C0Fxo0eO.css">
       <title>Computer Science Core: DSA, OS, Databases &amp; Networks – Short Study</title>
     <meta name="description" content="Connect software theory to production engineering across Data Structures, Algorithms, Operating Systems, Relational Databases, and TCP/IP." />
     <link rel="canonical" href="https://fartiyal821.github.io/learn/computer-science-fundamentals" />
@@ -39,24 +39,118 @@
   <body class="bg-[#030712] text-[#F9FAFB] antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
     <div id="root">
 <header style="border-bottom:1px solid rgba(255,255,255,0.08);padding:16px 24px">
-        <nav aria-label="Primary">
+        <nav aria-label="Main navigation">
           <a href="/">Short Study</a> ·
-          <a href="/news">Tech News</a> ·
           <a href="/coding-notes">Coding Notes</a> ·
+          <a href="/news">News</a> ·
           <a href="/affiliate-products">Affiliate Products</a> ·
-          <a href="/about">About</a> ·
-          <a href="/contact">Contact</a>
+          <a href="/about">About Us</a> ·
+          <a href="/contact">Contact Us</a>
         </nav>
       </header>
-      <main style="max-width:960px;margin:0 auto;padding:32px 24px">
-        <p>Computer Science Fundamentals</p>
-        <h1>Computer Science Core: DSA, OS, Databases &amp; Networks</h1>
-        <p>Connect software theory to production engineering across Data Structures, Algorithms, Operating Systems, Relational Databases, and TCP/IP.</p>
-        <h2>Core Topics Covered</h2>
-        <ul><li>Data Structures &amp; Algorithms</li><li>Operating Systems &amp; Database Fundamentals</li><li>Computer Networks &amp; Software Development Fundamentals</li></ul>
+      <main id="main-content" style="max-width:860px;margin:0 auto;padding:32px 24px">
+        <article>
+          <nav aria-label="Breadcrumb" style="font-size:0.875rem;margin-bottom:16px"><a href="/">Home</a> / <a href="/coding-notes">Coding Notes</a> / <span>Computer Science Fundamentals</span></nav>
+          <p>Computer Science Fundamentals</p>
+          <h1>Computer Science Core: DSA, OS, Databases &amp; Networks</h1>
+          <p>Connect software theory to production engineering across Data Structures, Algorithms, Operating Systems, Relational Databases, and TCP/IP.</p>
+          <section>
+            <h2>Learning Objectives</h2>
+            <ul><li>Analyze algorithm efficiency using Big-O time and space complexity.</li><li>Understand process vs. thread concurrency, scheduling, and deadlock prevention.</li><li>Apply relational database normalization (1NF–3NF) and write clear SQL queries.</li><li>Trace how DNS, TCP handshakes, TLS, and HTTP status codes power the web.</li></ul>
+          </section>
+          <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>1. Data Structures &amp; Algorithms</h2>
+          <p>Choosing the right data structure determines runtime scalability. Arrays offer O(1) random access; hash maps provide O(1) average lookup; balanced trees guarantee O(log n) ordered operations.</p>
+          <h3>Example (TypeScript)</h3>
+          <pre><code>function binarySearch(sorted: number[], target: number): number {
+  let lo = 0;
+  let hi = sorted.length - 1;
+  while (lo &lt;= hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (sorted[mid] === target) return mid;
+    if (sorted[mid] &lt; target) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -1;
+}
+
+console.log(binarySearch([4, 11, 18, 29, 45], 29));</code></pre>
+          <h3>Expected Output</h3>
+          <pre>3</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Lines 2–3 initialize inclusive search bounds lo and hi.</li><li>Line 5 computes the midpoint safely without overflowing 32-bit integers in lower-level languages.</li><li>Lines 6–8 return index mid on exact match or discard half of the remaining range on each step, achieving O(log n) time and O(1) extra space.</li></ol>
+          <p><strong>Real-World Use Case:</strong> Database B-tree indexing, search autocomplete, route shortest-path calculation, and technical interviews.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Applying binary search to an unsorted array or using while (lo &lt; hi) with hi = mid - 1, which skips the single-element case.</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>At most how many comparisons does binary search perform to find or rule out a target in a sorted list of 1,024 elements?</p>
+            <details><summary>Show Hint</summary><p>Compute log2(1024) plus 1 boundary comparison.</p></details>
+            <details><summary>Reveal Solution</summary><p>At most 11 comparisons (since 2^10 = 1024, halving 1024 takes ~10–11 steps).</p></details>
+          </div>
+        </section>
+        <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>2. Operating Systems &amp; Database Fundamentals</h2>
+          <p>Operating systems isolate processes with virtual memory while threads share address space inside a process. Relational databases organize normalized tables connected by primary and foreign keys under ACID guarantees.</p>
+          <h3>Example (SQL)</h3>
+          <pre><code>SELECT language, COUNT(*) AS published_count
+FROM coding_notes
+WHERE is_published = TRUE
+GROUP BY language
+ORDER BY published_count DESC;</code></pre>
+          <h3>Expected Output</h3>
+          <pre>Returns one row per programming language with at least one published note, sorted from highest note count to lowest.</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Line 3 filters only rows where is_published = TRUE before grouping.</li><li>Line 4 partitions matching rows into buckets by language.</li><li>Line 1 counts rows per bucket and aliases the column as published_count.</li><li>Line 5 sorts buckets descending by count.</li></ol>
+          <p><strong>Real-World Use Case:</strong> Designing concurrent backend servers, preventing race conditions, and structuring consistent application schemas.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Storing comma-separated values in a single column (violating 1NF) instead of using a normalized join table.</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>In SQL, should filtering on grouped counts (e.g., published_count &gt;= 5) use WHERE or HAVING?</p>
+            <details><summary>Show Hint</summary><p>WHERE runs before GROUP BY; another clause filters aggregated groups.</p></details>
+            <details><summary>Reveal Solution</summary><p>Use HAVING published_count &gt;= 5 (or HAVING COUNT(*) &gt;= 5), because WHERE executes before aggregation.</p></details>
+          </div>
+        </section>
+        <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>3. Computer Networks &amp; Software Development Fundamentals</h2>
+          <p>A browser request resolves a hostname via DNS, opens a reliable TCP connection, negotiates TLS encryption, and exchanges structured HTTP requests and responses (2xx success, 4xx client error, 5xx server error).</p>
+          <h3>Example (HTTP)</h3>
+          <pre><code>GET /coding-notes HTTP/1.1
+Host: fartiyal821.github.io
+Accept: text/html,application/xhtml+xml</code></pre>
+          <h3>Expected Output</h3>
+          <pre>HTTP/1.1 200 OK with Content-Type: text/html; charset=utf-8 when served cleanly.</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Line 1 specifies the safe idempotent GET method, target path /coding-notes, and protocol version.</li><li>Line 2 sends the Host header required in HTTP/1.1 so shared edge servers route to the right domain.</li><li>Line 3 informs the server that the client expects an HTML document response.</li></ol>
+          <p><strong>Real-World Use Case:</strong> Debugging API latency, configuring caching headers, and securing client-server communication.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Confusing authentication (401 Unauthorized) with missing permissions (403 Forbidden) in REST APIs.</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>Which HTTP status code should an API return if a client sends invalid JSON syntax in a POST body: 400 or 500?</p>
+            <details><summary>Show Hint</summary><p>Determine whether the mistake came from the client request or a server crash.</p></details>
+            <details><summary>Reveal Solution</summary><p>Return 400 Bad Request (client error), reserving 5xx codes for unexpected server failures.</p></details>
+          </div>
+        </section>
+          <section style="margin-top:32px">
+          <h2>Topic Questions &amp; Answers</h2>
+          <div><h3>Why is Big-O notation independent of CPU clock speed?</h3><p>Big-O measures how operation counts scale relative to input size n rather than wall-clock milliseconds on a specific machine, making algorithmic comparisons portable.</p></div>
+        </section>
+          <section style="margin-top:24px">
+          <h2>Official Documentation References</h2>
+          <ul><li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview" rel="noopener noreferrer">MDN HTTP Overview</a></li><li><a href="https://www.postgresql.org/docs/current/tutorial.html" rel="noopener noreferrer">PostgreSQL SQL Tutorial</a></li></ul>
+        </section>
+          <section style="margin-top:32px">
+            <h2>Related Learning Resources</h2>
+            <p><a href="/coding-notes?category=Computer%20Science%20Fundamentals">Check downloadable PDFs for Computer Science Fundamentals</a></p>
+            <ul><li><a href="/learn/python-programming">Python Programming: Core Syntax to Object-Oriented Design</a> — Master Python from variables, operators, and control flow through functions, collections, OOP, file handling, and safe exception management.</li><li><a href="/learn/c-programming">C Programming: Memory Model, Pointers &amp; Structures</a> — Build rock-solid systems foundations in C: compilation, scalar types, arrays, functions, pointer arithmetic, and struct memory layout.</li><li><a href="/learn/cpp-object-oriented">C++ Object-Oriented Programming &amp; Polymorphism</a> — Learn C++ data types, references, classes, member initializer constructors, inheritance hierarchies, and runtime virtual polymorphism.</li><li><a href="/learn/web-development">Web Development: Semantic HTML, CSS Layout &amp; JavaScript DOM</a> — Build accessible, responsive websites using semantic HTML5, modern CSS Flexbox/Grid, ES6+ JavaScript, and safe DOM manipulation.</li></ul>
+          </section>
+        </article>
       </main>
-      <footer style="border-top:1px solid rgba(255,255,255,0.08);padding:20px 24px;margin-top:40px">
-        <p>© 2026 Short Study · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms</a> · <a href="/disclaimer">Disclaimer</a> · <a href="/affiliate-disclosure">Affiliate Disclosure</a> · <a href="/cookie-policy">Cookie Policy</a></p>
+      <footer style="border-top:1px solid rgba(255,255,255,0.08);padding:24px;margin-top:48px">
+        <nav aria-label="Footer navigation">
+          <p><strong>Explore:</strong> <a href="/coding-notes">Coding Notes</a> · <a href="/news">Short Study News</a> · <a href="/affiliate-products">Affiliate Products</a> · <a href="/learn/python-programming">Python Guide</a> · <a href="/learn/web-development">Web Development</a> · <a href="/learn/computer-science-fundamentals">CS Fundamentals</a></p>
+          <p><strong>Information:</strong> <a href="/about">About Us</a> · <a href="/contact">Contact Us</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms and Conditions</a> · <a href="/disclaimer">Disclaimer</a> · <a href="/affiliate-disclosure">Affiliate Disclosure</a> · <a href="/cookie-policy">Cookie Policy</a></p>
+        </nav>
+        <p>© 2026 Short Study · <a href="mailto:gauravfartiyal751@gmail.com">gauravfartiyal751@gmail.com</a> · <a href="https://www.instagram.com/short__study/" rel="noopener noreferrer">Instagram (@short__study)</a></p>
       </footer>
     </div>
   </body>

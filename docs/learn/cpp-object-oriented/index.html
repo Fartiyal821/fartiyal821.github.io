@@ -13,14 +13,14 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="/assets/index-CPd4w5xe.js"></script>
+    <script type="module" crossorigin src="/assets/index-DEPciY9z.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-WkwZ5CU-.js">
     <link rel="modulepreload" crossorigin href="/assets/icons-vendor--7HVeVH3.js">
     <link rel="modulepreload" crossorigin href="/assets/react-vendor-BOYCd407.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-auth-CMCWTtuW.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-core-CCPh3lJV.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-firestore-DbZfWLYO.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-B8j4VKLn.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-C0Fxo0eO.css">
       <title>C++ Object-Oriented Programming &amp; Polymorphism – Short Study</title>
     <meta name="description" content="Learn C++ data types, references, classes, member initializer constructors, inheritance hierarchies, and runtime virtual polymorphism." />
     <link rel="canonical" href="https://fartiyal821.github.io/learn/cpp-object-oriented" />
@@ -39,24 +39,147 @@
   <body class="bg-[#030712] text-[#F9FAFB] antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
     <div id="root">
 <header style="border-bottom:1px solid rgba(255,255,255,0.08);padding:16px 24px">
-        <nav aria-label="Primary">
+        <nav aria-label="Main navigation">
           <a href="/">Short Study</a> ·
-          <a href="/news">Tech News</a> ·
           <a href="/coding-notes">Coding Notes</a> ·
+          <a href="/news">News</a> ·
           <a href="/affiliate-products">Affiliate Products</a> ·
-          <a href="/about">About</a> ·
-          <a href="/contact">Contact</a>
+          <a href="/about">About Us</a> ·
+          <a href="/contact">Contact Us</a>
         </nav>
       </header>
-      <main style="max-width:960px;margin:0 auto;padding:32px 24px">
-        <p>C++</p>
-        <h1>C++ Object-Oriented Programming &amp; Polymorphism</h1>
-        <p>Learn C++ data types, references, classes, member initializer constructors, inheritance hierarchies, and runtime virtual polymorphism.</p>
-        <h2>Core Topics Covered</h2>
-        <ul><li>Introduction to C++, Data Types &amp; Functions</li><li>Classes, Objects &amp; Constructors</li><li>Inheritance &amp; Polymorphism</li></ul>
+      <main id="main-content" style="max-width:860px;margin:0 auto;padding:32px 24px">
+        <article>
+          <nav aria-label="Breadcrumb" style="font-size:0.875rem;margin-bottom:16px"><a href="/">Home</a> / <a href="/coding-notes">Coding Notes</a> / <span>C++</span></nav>
+          <p>C++</p>
+          <h1>C++ Object-Oriented Programming &amp; Polymorphism</h1>
+          <p>Learn C++ data types, references, classes, member initializer constructors, inheritance hierarchies, and runtime virtual polymorphism.</p>
+          <section>
+            <h2>Learning Objectives</h2>
+            <ul><li>Distinguish pass-by-value, pass-by-const-reference, and pointer semantics.</li><li>Design encapsulated classes using member initializer lists and RAII principles.</li><li>Build clean inheritance hierarchies with virtual destructors and override safety.</li></ul>
+          </section>
+          <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>1. Introduction to C++, Data Types &amp; Functions</h2>
+          <p>C++ combines C-level hardware efficiency with strong type abstraction. Prefer std::string and std::vector over raw C arrays, and pass large objects by const reference (const T&amp;) to avoid unnecessary copies.</p>
+          <h3>Example (C++17)</h3>
+          <pre><code>#include &lt;iostream&gt;
+#include &lt;string&gt;
+
+void announce(const std::string&amp; topic, int level) {
+    std::cout &lt;&lt; topic &lt;&lt; &quot; [Level &quot; &lt;&lt; level &lt;&lt; &quot;]\n&quot;;
+}
+
+int main() {
+    announce(&quot;Pointers &amp; References&quot;, 2);
+    return 0;
+}</code></pre>
+          <h3>Expected Output</h3>
+          <pre>Pointers &amp; References [Level 2]</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Lines 1–2 include standard C++ stream I/O and std::string.</li><li>Line 4 receives topic as const std::string&amp;—borrowing the string without copying characters or allowing mutation.</li><li>Line 5 streams text cleanly to std::cout using operator&lt;&lt;.</li></ol>
+          <p><strong>Real-World Use Case:</strong> Competitive programming, game engines, high-frequency trading systems, and desktop compilers.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Passing large std::vector or std::string objects by value inside tight loops, causing repeated heap allocations.</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>Why is const std::string&amp; preferable to std::string when a function only reads text?</p>
+            <details><summary>Show Hint</summary><p>Think about memory copying vs. read-only borrowing.</p></details>
+            <details><summary>Reveal Solution</summary><p>const std::string&amp; avoids allocating and copying the string buffer while still preventing accidental edits inside the function.</p></details>
+          </div>
+        </section>
+        <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>2. Classes, Objects &amp; Constructors</h2>
+          <p>Constructors initialize member variables directly via member initializer lists before the constructor body executes. Keep internal fields private and expose const-qualified getters.</p>
+          <h3>Example (C++17)</h3>
+          <pre><code>#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;utility&gt;
+
+class NoteCard {
+private:
+    std::string title_;
+    int minutes_;
+public:
+    NoteCard(std::string title, int minutes)
+        : title_(std::move(title)), minutes_(minutes) {}
+
+    const std::string&amp; title() const { return title_; }
+    int minutes() const { return minutes_; }
+};
+
+int main() {
+    NoteCard card(&quot;C++ Classes&quot;, 25);
+    std::cout &lt;&lt; card.title() &lt;&lt; &quot; (&quot; &lt;&lt; card.minutes() &lt;&lt; &quot; min)\n&quot;;
+}</code></pre>
+          <h3>Expected Output</h3>
+          <pre>C++ Classes (25 min)</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Lines 6–8 keep title_ and minutes_ private to enforce class invariants.</li><li>Lines 10–11 use a member initializer list and std::move to construct title_ directly without a double copy.</li><li>Lines 13–14 mark getters const so they can be called even on const NoteCard&amp; references.</li></ol>
+          <p><strong>Real-World Use Case:</strong> Designing safe resource wrappers (files, sockets, mutex locks) with deterministic cleanup.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Omitting const on getter methods, preventing callers with const references from reading values.</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>What compiler error occurs if card is declared as const NoteCard card(...) and minutes() is missing the trailing const keyword?</p>
+            <details><summary>Show Hint</summary><p>A non-const member method cannot be called on a const object.</p></details>
+            <details><summary>Reveal Solution</summary><p>The compiler rejects card.minutes() because calling a non-const method on a const object discards qualifiers.</p></details>
+          </div>
+        </section>
+        <section style="border-top:1px solid rgba(255,255,255,0.08);padding-top:24px;margin-top:24px">
+          <h2>3. Inheritance &amp; Polymorphism</h2>
+          <p>Runtime polymorphism uses base class pointers or references pointing to derived objects. Always mark base class destructors virtual and mark overridden methods with override.</p>
+          <h3>Example (C++17)</h3>
+          <pre><code>#include &lt;iostream&gt;
+#include &lt;memory&gt;
+#include &lt;string&gt;
+
+class Resource {
+public:
+    virtual ~Resource() = default;
+    virtual std::string kind() const = 0;
+};
+
+class PdfResource : public Resource {
+public:
+    std::string kind() const override { return &quot;PDF Guide&quot;; }
+};
+
+int main() {
+    std::unique_ptr&lt;Resource&gt; item = std::make_unique&lt;PdfResource&gt;();
+    std::cout &lt;&lt; item-&gt;kind() &lt;&lt; &quot;\n&quot;;
+}</code></pre>
+          <h3>Expected Output</h3>
+          <pre>PDF Guide</pre>
+          <h3>Line-by-Line Breakdown</h3>
+          <ol><li>Line 7 declares a virtual destructor so deleting via a base Resource* runs PdfResource::~PdfResource cleanly.</li><li>Line 8 makes kind() pure virtual (= 0), turning Resource into an abstract interface.</li><li>Line 13 uses override so the compiler verifies an exact signature match with the base class.</li><li>Line 17 manages ownership safely via std::unique_ptr without manual delete.</li></ol>
+          <p><strong>Real-World Use Case:</strong> Plugin architectures, UI widget trees, and simulation entity hierarchies.</p>
+          <p><strong>Common Mistake to Avoid:</strong> Forgetting virtual ~Resource() on a polymorphic base class, causing partial destruction when deleting via a base pointer.</p>
+          <div>
+            <h3>Quick Concept Check</h3>
+            <p>Can you instantiate Resource r; directly when kind() is declared as = 0?</p>
+            <details><summary>Show Hint</summary><p>Check what = 0 means for an abstract base class.</p></details>
+            <details><summary>Reveal Solution</summary><p>No. A class with at least one pure virtual function is abstract and cannot be instantiated directly.</p></details>
+          </div>
+        </section>
+          <section style="margin-top:32px">
+          <h2>Topic Questions &amp; Answers</h2>
+          <div><h3>What is the difference between overloading and overriding in C++?</h3><p>Function overloading defines multiple functions with the same name but different parameter lists in the same scope. Overriding replaces a base class virtual method in a derived class using the exact same signature.</p></div>
+        </section>
+          <section style="margin-top:24px">
+          <h2>Official Documentation References</h2>
+          <ul><li><a href="https://en.cppreference.com/w/cpp" rel="noopener noreferrer">cppreference C++ Language &amp; STL Documentation</a></li><li><a href="https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines" rel="noopener noreferrer">C++ Core Guidelines (ISOCPP)</a></li></ul>
+        </section>
+          <section style="margin-top:32px">
+            <h2>Related Learning Resources</h2>
+            <p><a href="/coding-notes?category=C%2B%2B">Check downloadable PDFs for C++</a></p>
+            <ul><li><a href="/learn/python-programming">Python Programming: Core Syntax to Object-Oriented Design</a> — Master Python from variables, operators, and control flow through functions, collections, OOP, file handling, and safe exception management.</li><li><a href="/learn/c-programming">C Programming: Memory Model, Pointers &amp; Structures</a> — Build rock-solid systems foundations in C: compilation, scalar types, arrays, functions, pointer arithmetic, and struct memory layout.</li><li><a href="/learn/web-development">Web Development: Semantic HTML, CSS Layout &amp; JavaScript DOM</a> — Build accessible, responsive websites using semantic HTML5, modern CSS Flexbox/Grid, ES6+ JavaScript, and safe DOM manipulation.</li><li><a href="/learn/computer-science-fundamentals">Computer Science Core: DSA, OS, Databases &amp; Networks</a> — Connect software theory to production engineering across Data Structures, Algorithms, Operating Systems, Relational Databases, and TCP/IP.</li></ul>
+          </section>
+        </article>
       </main>
-      <footer style="border-top:1px solid rgba(255,255,255,0.08);padding:20px 24px;margin-top:40px">
-        <p>© 2026 Short Study · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms</a> · <a href="/disclaimer">Disclaimer</a> · <a href="/affiliate-disclosure">Affiliate Disclosure</a> · <a href="/cookie-policy">Cookie Policy</a></p>
+      <footer style="border-top:1px solid rgba(255,255,255,0.08);padding:24px;margin-top:48px">
+        <nav aria-label="Footer navigation">
+          <p><strong>Explore:</strong> <a href="/coding-notes">Coding Notes</a> · <a href="/news">Short Study News</a> · <a href="/affiliate-products">Affiliate Products</a> · <a href="/learn/python-programming">Python Guide</a> · <a href="/learn/web-development">Web Development</a> · <a href="/learn/computer-science-fundamentals">CS Fundamentals</a></p>
+          <p><strong>Information:</strong> <a href="/about">About Us</a> · <a href="/contact">Contact Us</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms and Conditions</a> · <a href="/disclaimer">Disclaimer</a> · <a href="/affiliate-disclosure">Affiliate Disclosure</a> · <a href="/cookie-policy">Cookie Policy</a></p>
+        </nav>
+        <p>© 2026 Short Study · <a href="mailto:gauravfartiyal751@gmail.com">gauravfartiyal751@gmail.com</a> · <a href="https://www.instagram.com/short__study/" rel="noopener noreferrer">Instagram (@short__study)</a></p>
       </footer>
     </div>
   </body>

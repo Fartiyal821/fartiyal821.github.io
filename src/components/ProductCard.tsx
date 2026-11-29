@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ExternalLink, Package } from 'lucide-react';
 import type { AffiliateProduct } from '../types';
 
@@ -14,6 +15,9 @@ export function ProductCard({ product }: { product: AffiliateProduct }) {
             <img
               src={product.imageUrl}
               alt={product.name}
+              width={640}
+              height={480}
+              decoding="async"
               referrerPolicy="no-referrer"
               loading="lazy"
               onError={() => setImgError(true)}
@@ -94,11 +98,14 @@ export function ProductCard({ product }: { product: AffiliateProduct }) {
           <span>Visit Product</span>
           <ExternalLink className="h-4 w-4" />
         </a>
-        {product.disclosureStatus && (
-          <p className="text-[11px] text-[#9CA3AF] text-center lg:text-right">
-            Affiliate link &middot; No extra cost
-          </p>
-        )}
+        <p className="text-[11px] leading-snug text-[#9CA3AF] text-center lg:text-right">
+          {product.disclosureStatus
+            ? 'Affiliate link · We may earn a commission at no extra cost. '
+            : 'External merchant link · '}
+          <Link to="/affiliate-disclosure" className="text-indigo-300 underline hover:text-white">
+            Disclosure
+          </Link>
+        </p>
       </div>
     </article>
   );
