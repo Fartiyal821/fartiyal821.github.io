@@ -35,6 +35,7 @@ import {
 } from '../lib/newsMedia';
 import {
   CODING_CATEGORIES,
+  DEFAULT_AUTOMATION_SETTINGS,
   DEFAULT_WEBSITE_SETTINGS,
   NEWS_CATEGORIES,
   PRODUCT_CATEGORIES,
@@ -45,6 +46,8 @@ import {
   type MediaFile,
   type NewsAdditionalImage,
   type NewsArticle,
+  type NewsAutomationLog,
+  type NewsAutomationSettings,
   type NewsBlockType,
   type NewsCategory,
   type NewsContentBlock,
@@ -810,7 +813,11 @@ function mapNewsArticle(id: string, data: Record<string, unknown>): NewsArticle 
     authorUid: String(data.authorUid || ''),
     seo,
     keywords: rawKeywords,
-    searchTokens: rawSearchTokens
+    searchTokens: rawSearchTokens,
+    contentHash: typeof data.contentHash === 'string' ? data.contentHash : undefined,
+    publisher: typeof data.publisher === 'string' ? data.publisher : undefined,
+    sourceUrl: typeof data.sourceUrl === 'string' ? data.sourceUrl : undefined,
+    isAutomated: typeof data.isAutomated === 'boolean' ? data.isAutomated : undefined
   };
 }
 
@@ -832,6 +839,10 @@ export interface NewsArticleInput {
   scheduledAt: Date | null;
   seo: NewsSeoMetadata;
   keywords?: string[];
+  contentHash?: string;
+  publisher?: string;
+  sourceUrl?: string;
+  isAutomated?: boolean;
 }
 
 function sanitizeNewsContentBlocks(blocks: NewsContentBlock[]): NewsContentBlock[] {
@@ -1066,7 +1077,11 @@ function buildValidatedNewsFields(input: NewsArticleInput) {
     scheduledAt: scheduledAtValue,
     seo,
     keywords,
-    searchTokens
+    searchTokens,
+    ...(input.contentHash ? { contentHash: input.contentHash.slice(0, 128) } : {}),
+    ...(input.publisher ? { publisher: input.publisher.slice(0, 120) } : {}),
+    ...(input.sourceUrl ? { sourceUrl: input.sourceUrl.slice(0, 1000) } : {}),
+    ...(typeof input.isAutomated === 'boolean' ? { isAutomated: input.isAutomated } : {})
   };
 }
 
@@ -1558,10 +1573,132 @@ export async function duplicateNewsArticleAsDraft(article: NewsArticle): Promise
   });
 }
 
-export async function deleteNewsArticle(id: string): Promise<void> {
+export async function deleteNewsArticle(id: string, contentHash?: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'news', id));
+    if (contentHash && /^[a-zA-Z0-9_-]+$/.test(contentHash)) {
+      try {
+        await setDoc(
+          doc(db, 'news_automation_history', contentHash),
+          {
+            status: 'deleted',
+            lastSeenAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+      } catch {
+        // non-blocking history flag
+      }
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `news/${id}`);
   }
 }
+
+export async function rejectNewsArticle(id: string, contentHash?: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'news', id));
+    if (contentHash && /^[a-zA-Z0-9_-]+$/.test(contentHash)) {
+      await setDoc(
+        doc(db, 'news_automation_history', contentHash),
+        {
+          status: 'rejected',
+          lastSeenAt: serverTimestamp()
+        },
+        { merge: true }
+      );
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `news/${id}`);
+  }
+}
+
+export async function fetchNewsAutomationSettings(): Promise<NewsAutomationSettings> {
+  try {
+    const snap = await getDoc(doc(db, 'news_automation_settings', 'config'));
+    if (!snap.exists()) {
+      return DEFAULT_AUTOMATION_SETTINGS;
+    }
+    const data = snap.data() as Record<string, unknown>;
+    return {
+      autoFetchEnabled: typeof data.autoFetchEnabled === 'boolean' ? data.autoFetchEnabled : true,
+      dailyFetchTimeIst: String(data.dailyFetchTimeIst || '04:00 AM'),
+      timezone: String(data.timezone || 'Asia/Kolkata'),
+      maxStoriesPerRun: typeof data.maxStoriesPerRun === 'number' ? data.maxStoriesPerRun : 10,
+      draftApprovalMode: typeof data.draftApprovalMode === 'boolean' ? data.draftApprovalMode : true,
+      sources: Array.isArray(data.sources)
+        ? (data.sources as NewsAutomationSettings['sources'])
+        : DEFAULT_AUTOMATION_SETTINGS.sources,
+      lastAttemptedSyncAt: toOptionalDate(data.lastAttemptedSyncAt),
+      lastSuccessfulSyncAt: toOptionalDate(data.lastSuccessfulSyncAt),
+      lastSyncStatus:
+        data.lastSyncStatus === 'success' ||
+        data.lastSyncStatus === 'partial' ||
+        data.lastSyncStatus === 'failed'
+          ? data.lastSyncStatus
+          : 'idle',
+      totalCollected: typeof data.totalCollected === 'number' ? data.totalCollected : 0,
+      totalDuplicatesSkipped:
+        typeof data.totalDuplicatesSkipped === 'number' ? data.totalDuplicatesSkipped : 0,
+      failedSourcesCount: typeof data.failedSourcesCount === 'number' ? data.failedSourcesCount : 0,
+      updatedAt: toOptionalDate(data.updatedAt) || undefined
+    };
+  } catch {
+    return DEFAULT_AUTOMATION_SETTINGS;
+  }
+}
+
+export async function updateNewsAutomationSettings(
+  patch: Partial<NewsAutomationSettings>
+): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Admin authentication required.');
+
+  try {
+    const payload: Record<string, unknown> = {
+      ...patch,
+      updatedAt: serverTimestamp()
+    };
+    await setDoc(doc(db, 'news_automation_settings', 'config'), payload, { merge: true });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, 'news_automation_settings/config');
+  }
+}
+
+export async function fetchRecentNewsAutomationLogs(maxItems = 10): Promise<NewsAutomationLog[]> {
+  try {
+    const q = query(
+      collection(db, 'news_automation_logs'),
+      orderBy('startedAt', 'desc'),
+      limit(maxItems)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() as Record<string, unknown>;
+      return {
+        id: d.id,
+        runId: String(data.runId || d.id),
+        startedAt: toDate(data.startedAt),
+        completedAt: toDate(data.completedAt),
+        timezone: String(data.timezone || 'Asia/Kolkata'),
+        sourcesAttempted: Number(data.sourcesAttempted || 0),
+        sourcesSuccessful: Number(data.sourcesSuccessful || 0),
+        sourcesFailed: Number(data.sourcesFailed || 0),
+        storiesFetched: Number(data.storiesFetched || 0),
+        storiesAccepted: Number(data.storiesAccepted || 0),
+        duplicatesSkipped: Number(data.duplicatesSkipped || 0),
+        draftsCreated: Number(data.draftsCreated || 0),
+        failedSources: Array.isArray(data.failedSources) ? data.failedSources.map(String) : [],
+        errors: Array.isArray(data.errors) ? data.errors.map(String) : [],
+        status:
+          data.status === 'success' || data.status === 'partial' || data.status === 'failed'
+            ? data.status
+            : 'success',
+        triggeredBy: data.triggeredBy === 'manual_dispatch' ? 'manual_dispatch' : 'cron_schedule'
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+

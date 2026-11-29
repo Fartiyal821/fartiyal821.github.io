@@ -298,7 +298,8 @@ service cloud.firestore {
           'title', 'slug', 'subtitle', 'category', 'excerpt', 'content',
           'featuredImage', 'images', 'videos', 'sources', 'author', 'status',
           'isFeatured', 'readingTimeMinutes', 'publishedAt', 'scheduledAt',
-          'createdAt', 'updatedAt', 'authorUid', 'seo', 'keywords', 'searchTokens'
+          'createdAt', 'updatedAt', 'authorUid', 'seo', 'keywords', 'searchTokens',
+          'contentHash', 'publisher', 'sourceUrl', 'isAutomated'
         ]) &&
         data.title is string && data.title.size() >= 3 && data.title.size() <= 180 &&
         data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 180 &&
@@ -328,6 +329,10 @@ service cloud.firestore {
           (data.keywords.size() == 0 || (data.keywords[0] is string && data.keywords[0].size() <= 60)))) &&
         (!('searchTokens' in data) || (data.searchTokens is list && data.searchTokens.size() <= 50 &&
           (data.searchTokens.size() == 0 || (data.searchTokens[0] is string && data.searchTokens[0].size() <= 40)))) &&
+        (!('contentHash' in data) || (data.contentHash is string && data.contentHash.size() <= 128)) &&
+        (!('publisher' in data) || (data.publisher is string && data.publisher.size() <= 120)) &&
+        (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 1000 && isValidExternalUrl(data.sourceUrl))) &&
+        (!('isAutomated' in data) || data.isAutomated is bool) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp &&
         data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
@@ -466,9 +471,28 @@ service cloud.firestore {
           'title', 'slug', 'subtitle', 'category', 'excerpt', 'content',
           'featuredImage', 'images', 'videos', 'sources', 'author', 'status',
           'isFeatured', 'readingTimeMinutes', 'publishedAt', 'scheduledAt',
-          'updatedAt', 'seo', 'keywords', 'searchTokens'
+          'updatedAt', 'seo', 'keywords', 'searchTokens',
+          'contentHash', 'publisher', 'sourceUrl', 'isAutomated'
         ]);
       allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    match /news_automation_settings/{settingId} {
+      allow get: if isValidId(settingId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(settingId) && isAdmin();
+    }
+
+    match /news_automation_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(logId) && isAdmin();
+    }
+
+    match /news_automation_history/{hashId} {
+      allow get: if isValidId(hashId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(hashId) && isAdmin();
     }
   }
 }

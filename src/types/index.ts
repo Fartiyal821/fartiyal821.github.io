@@ -217,7 +217,117 @@ export interface NewsArticle {
   seo: NewsSeoMetadata;
   keywords?: string[];
   searchTokens?: string[];
+  contentHash?: string;
+  publisher?: string;
+  sourceUrl?: string;
+  isAutomated?: boolean;
 }
+
+export interface NewsAutomationSource {
+  id: string;
+  name: string;
+  url: string;
+  defaultCategory: NewsCategory;
+  enabled: boolean;
+}
+
+export interface NewsAutomationSettings {
+  autoFetchEnabled: boolean;
+  dailyFetchTimeIst: string; // e.g. "04:00 AM"
+  timezone: string; // "Asia/Kolkata"
+  maxStoriesPerRun: number;
+  draftApprovalMode: boolean; // default true
+  sources: NewsAutomationSource[];
+  lastAttemptedSyncAt?: Date | null;
+  lastSuccessfulSyncAt?: Date | null;
+  lastSyncStatus?: 'success' | 'partial' | 'failed' | 'idle';
+  totalCollected: number;
+  totalDuplicatesSkipped: number;
+  failedSourcesCount: number;
+  updatedAt?: Date;
+}
+
+export interface NewsAutomationLog {
+  id: string;
+  runId: string;
+  startedAt: Date;
+  completedAt: Date;
+  timezone: string;
+  sourcesAttempted: number;
+  sourcesSuccessful: number;
+  sourcesFailed: number;
+  storiesFetched: number;
+  storiesAccepted: number;
+  duplicatesSkipped: number;
+  draftsCreated: number;
+  failedSources: string[];
+  errors: string[];
+  status: 'success' | 'partial' | 'failed';
+  triggeredBy: 'cron_schedule' | 'manual_dispatch';
+}
+
+export interface NewsAutomationHistoryItem {
+  contentHash: string;
+  normalizedUrl: string;
+  title: string;
+  publisher: string;
+  status: 'draft_created' | 'published' | 'rejected' | 'deleted';
+  firstSeenAt: Date;
+  lastSeenAt: Date;
+}
+
+export const DEFAULT_AUTOMATION_FEEDS: NewsAutomationSource[] = [
+  {
+    id: 'techcrunch',
+    name: 'TechCrunch',
+    url: 'https://techcrunch.com/feed/',
+    defaultCategory: 'Startups',
+    enabled: true
+  },
+  {
+    id: 'theverge',
+    name: 'The Verge',
+    url: 'https://www.theverge.com/rss/index.xml',
+    defaultCategory: 'Technology',
+    enabled: true
+  },
+  {
+    id: 'arstechnica',
+    name: 'Ars Technica',
+    url: 'https://feeds.arstechnica.com/arstechnica/index',
+    defaultCategory: 'Science & Innovation',
+    enabled: true
+  },
+  {
+    id: 'wired',
+    name: 'Wired',
+    url: 'https://www.wired.com/feed/rss',
+    defaultCategory: 'General Tech',
+    enabled: true
+  },
+  {
+    id: 'engadget',
+    name: 'Engadget',
+    url: 'https://www.engadget.com/rss.xml',
+    defaultCategory: 'Technology',
+    enabled: true
+  }
+];
+
+export const DEFAULT_AUTOMATION_SETTINGS: NewsAutomationSettings = {
+  autoFetchEnabled: true,
+  dailyFetchTimeIst: '04:00 AM',
+  timezone: 'Asia/Kolkata',
+  maxStoriesPerRun: 10,
+  draftApprovalMode: true,
+  sources: DEFAULT_AUTOMATION_FEEDS,
+  lastAttemptedSyncAt: null,
+  lastSuccessfulSyncAt: null,
+  lastSyncStatus: 'idle',
+  totalCollected: 0,
+  totalDuplicatesSkipped: 0,
+  failedSourcesCount: 0
+};
 
 export const SITE_ORIGIN = 'https://fartiyal821.github.io';
 

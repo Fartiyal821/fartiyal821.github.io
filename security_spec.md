@@ -32,3 +32,7 @@
 10. Admin `update` on `/news/n1` mutating `createdAt` or `authorUid` -> PERMISSION_DENIED.
 11. Admin `create` on `/affiliate_products/prod1` with `javascript:alert(1)` in `affiliateUrl` -> PERMISSION_DENIED.
 12. Public `list` or `get` on `/media_files/file1` or `/contact_messages/msg1` -> PERMISSION_DENIED.
+13. Public `list` or `get` on `/news_automation_logs/run1` or `/news_automation_settings/config` -> PERMISSION_DENIED.
+14. Non-admin `create` or `write` on `/news_automation_history/hash1` -> PERMISSION_DENIED.
+15. Automated drafts without valid news schema keys or with forbidden shadow fields -> PERMISSION_DENIED.
+

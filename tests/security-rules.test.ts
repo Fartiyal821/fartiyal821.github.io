@@ -103,12 +103,39 @@ test('firestore.rules enforces verified admin list access on coding_notes, affil
   assert.ok(rules.includes('player\\\\.vimeo\\\\.com/video'));
 });
 
+test('firestore.rules isolates news automation collections (settings, logs, history) strictly to verified admins', () => {
+  const rules = fs.readFileSync(RULES_PATH, 'utf8');
+
+  const settingsBlock = getMatchBlock(rules, 'match /news_automation_settings/{settingId}');
+  assert.ok(settingsBlock.includes('allow get: if isValidId(settingId) && isAdmin();'));
+  assert.ok(settingsBlock.includes('allow list: if isAdmin();'));
+  assert.ok(settingsBlock.includes('allow create, update, delete: if isValidId(settingId) && isAdmin();'));
+
+  const logsBlock = getMatchBlock(rules, 'match /news_automation_logs/{logId}');
+  assert.ok(logsBlock.includes('allow get: if isValidId(logId) && isAdmin();'));
+  assert.ok(logsBlock.includes('allow list: if isAdmin();'));
+  assert.ok(logsBlock.includes('allow create, update, delete: if isValidId(logId) && isAdmin();'));
+
+  const historyBlock = getMatchBlock(rules, 'match /news_automation_history/{hashId}');
+  assert.ok(historyBlock.includes('allow get: if isValidId(hashId) && isAdmin();'));
+  assert.ok(historyBlock.includes('allow list: if isAdmin();'));
+  assert.ok(historyBlock.includes('allow create, update, delete: if isValidId(hashId) && isAdmin();'));
+
+  // Ensure automation fields are allowed in news schema and update diff
+  const newsBlock = getMatchBlock(rules, 'match /news/{articleId}');
+  assert.ok(newsBlock.includes("'contentHash', 'publisher', 'sourceUrl', 'isAutomated'"));
+  assert.ok(rules.includes("(!('contentHash' in data) || (data.contentHash is string && data.contentHash.size() <= 128))"));
+  assert.ok(rules.includes("(!('publisher' in data) || (data.publisher is string && data.publisher.size() <= 120))"));
+  assert.ok(rules.includes("(!('isAutomated' in data) || data.isAutomated is bool)"));
+});
+
 test('security_spec.md documents current news security controls, admin list alignment, and Dirty Dozen attack checks', (t) => {
   assert.ok(fs.existsSync(SPEC_PATH));
   const spec = fs.readFileSync(SPEC_PATH, 'utf8');
   assert.match(spec, /Publication Gate \(`news`\)/i);
   assert.match(spec, /youtube-nocookie/i);
   assert.match(spec, /isAdmin\(\)/i);
+  assert.match(spec, /news_automation/i);
   t.diagnostic(
     'Note: Live Firebase Emulator read/write integration tests were skipped because Java (required by Firebase Emulator) is not installed in this container.'
   );

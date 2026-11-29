@@ -200,6 +200,18 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+export function renderInlineMarkdownSafe(rawText) {
+  if (!rawText) return '';
+  const escaped = escapeHtml(String(rawText));
+  return escaped
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s'")]+|\/[^\s'")]*)\)/g, (_m, label, url) => {
+      return `<a href="${url}" rel="noopener noreferrer">${label}</a>`;
+    })
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/(^|[^*])\*([^*]+)\*([^*]|$)/g, '$1<em>$2</em>$3');
+}
+
 export function isSafeHttpOrSiteUrl(value) {
   const trimmed = String(value || '').trim();
   if (!trimmed) return false;
@@ -1523,23 +1535,23 @@ function renderArticleFallbackMainHtml(article) {
     if (!block || typeof block !== 'object') continue;
     const text = String(block.text || '').trim();
     if (block.type === 'heading' && text) {
-      blocksHtml.push(`<h2>${escapeHtml(text)}</h2>`);
+      blocksHtml.push(`<h2>${renderInlineMarkdownSafe(text)}</h2>`);
     } else if (block.type === 'subheading' && text) {
-      blocksHtml.push(`<h3>${escapeHtml(text)}</h3>`);
+      blocksHtml.push(`<h3>${renderInlineMarkdownSafe(text)}</h3>`);
     } else if (block.type === 'bullet_list' && Array.isArray(block.items)) {
-      const items = block.items.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
+      const items = block.items.map((item) => `<li>${renderInlineMarkdownSafe(item)}</li>`).join('');
       blocksHtml.push(`<ul>${items}</ul>`);
     } else if (block.type === 'numbered_list' && Array.isArray(block.items)) {
-      const items = block.items.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
+      const items = block.items.map((item) => `<li>${renderInlineMarkdownSafe(item)}</li>`).join('');
       blocksHtml.push(`<ol>${items}</ol>`);
     } else if (block.type === 'quote' && text) {
       const credit = block.credit ? `<footer>— ${escapeHtml(block.credit)}</footer>` : '';
-      blocksHtml.push(`<blockquote><p>${escapeHtml(text)}</p>${credit}</blockquote>`);
+      blocksHtml.push(`<blockquote><p>${renderInlineMarkdownSafe(text)}</p>${credit}</blockquote>`);
     } else if (block.type === 'code' && text) {
       blocksHtml.push(`<pre><code>${escapeHtml(text)}</code></pre>`);
     } else if (block.type === 'callout' && text) {
       blocksHtml.push(
-        `<aside><h3>${escapeHtml(block.title || 'Key Note')}</h3><p>${escapeHtml(text)}</p></aside>`
+        `<aside><h3>${escapeHtml(block.title || 'Key Note')}</h3><p>${renderInlineMarkdownSafe(text)}</p></aside>`
       );
     } else if (block.type === 'table') {
       const head =
@@ -1548,7 +1560,7 @@ function renderArticleFallbackMainHtml(article) {
           : '';
       const rows = Array.isArray(block.rows)
         ? block.rows
-            .map((r) => `<tr>${(r || []).map((c) => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`)
+            .map((r) => `<tr>${(r || []).map((c) => `<td>${renderInlineMarkdownSafe(c)}</td>`).join('')}</tr>`)
             .join('')
         : '';
       if (head || rows) {
@@ -1571,9 +1583,27 @@ function renderArticleFallbackMainHtml(article) {
         );
       }
     } else if (text) {
-      blocksHtml.push(`<p>${escapeHtml(text)}</p>`);
+      blocksHtml.push(`<p>${renderInlineMarkdownSafe(text)}</p>`);
     }
   }
+
+  // Publisher attribution block for automated or summarized stories
+  const publisherAttributionHtml =
+    article.publisher || article.isAutomated || article.sourceUrl
+      ? `<aside aria-label="Editorial source attribution" style="border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.05);padding:14px 18px;margin:24px 0;border-radius:8px">
+          <p><strong>Editorial Notice:</strong> This article is an original educational summary based on reporting by <strong>${escapeHtml(
+            article.publisher || 'publisher sources'
+          )}</strong>.${
+            article.sourceUrl && isSafeHttpOrSiteUrl(article.sourceUrl)
+              ? ` Read the complete original report at <a href="${escapeHtml(
+                  article.sourceUrl
+                )}" rel="noopener noreferrer" target="_blank">${escapeHtml(
+                  article.publisher || 'Original Source'
+                )}</a>.`
+              : ''
+          }</p>
+        </aside>`
+      : '';
 
   const featuredFigureHtml =
     article.featuredImage?.rawUrl && isSafeHttpOrSiteUrl(article.featuredImage.rawUrl)
@@ -1639,7 +1669,8 @@ function renderArticleFallbackMainHtml(article) {
               : ''
           }</p>
           ${featuredFigureHtml}
-          ${article.excerpt ? `<p><strong>${escapeHtml(article.excerpt)}</strong></p>` : ''}
+          ${article.excerpt ? `<p><strong>${renderInlineMarkdownSafe(article.excerpt)}</strong></p>` : ''}
+          ${publisherAttributionHtml}
           ${blocksHtml.join('\n          ')}
           ${galleryHtml}
           ${sourcesHtml}

@@ -29,7 +29,7 @@ try {
     platform: 'node',
     format: 'esm',
     target: ['node20'],
-    packages: 'external',
+    external: ['firebase-admin'],
     outExtension: { '.js': '.mjs' },
     sourcemap: 'inline',
     logLevel: 'silent'

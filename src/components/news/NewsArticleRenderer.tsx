@@ -564,6 +564,37 @@ export function NewsArticleRenderer({
           {article.excerpt}
         </p>
 
+        {/* Editorial Source Attribution Notice */}
+        {(article.publisher || article.isAutomated || article.sourceUrl) && (
+          <aside
+            aria-label="Editorial source attribution"
+            className="mb-8 rounded-xl border border-cyan-500/25 bg-cyan-950/15 p-4 sm:p-5 text-xs sm:text-sm text-[#D1D5DB] space-y-1.5"
+          >
+            <div className="flex items-center gap-2 font-semibold text-[#06B6D4]">
+              <Info className="h-4 w-4 shrink-0" />
+              <span>Editorial Summary &amp; Source Attribution</span>
+            </div>
+            <p className="leading-relaxed">
+              This report is an editorial summary of technical developments originally reported by{' '}
+              <strong className="text-white">{article.publisher || 'industry publishers'}</strong>.
+              {article.sourceUrl && isSafeRenderableHref(article.sourceUrl) && (
+                <>
+                  {' '}
+                  <a
+                    href={article.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-[#06B6D4] underline underline-offset-4 hover:text-cyan-200 transition-colors"
+                  >
+                    <span>Read original reporting</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </a>
+                </>
+              )}
+            </p>
+          </aside>
+        )}
+
         {expandedContentBlocks.length > 0 ? (
           expandedContentBlocks.map((block) => (
             <ArticleContentBlockView key={block.id} block={block} />

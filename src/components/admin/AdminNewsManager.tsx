@@ -4,6 +4,9 @@ import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
+  Bot,
+  CheckCircle2,
+  Clock,
   Copy,
   Edit3,
   ExternalLink,
@@ -13,15 +16,21 @@ import {
   Image as ImageIcon,
   Link2,
   Newspaper,
+  Play,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
   Search,
+  Settings2,
+  ShieldCheck,
+  Sliders,
   Sparkles,
   Star,
   Trash2,
   Video as VideoIcon,
-  X
+  X,
+  XCircle
 } from 'lucide-react';
 import {
   createBlockId,
@@ -37,18 +46,26 @@ import {
   createNewsArticle,
   deleteNewsArticle,
   duplicateNewsArticleAsDraft,
+  fetchNewsAutomationSettings,
+  fetchRecentNewsAutomationLogs,
   publishNewsArticle,
+  rejectNewsArticle,
   slugify,
   toggleNewsFeatured,
   unpublishNewsArticle,
   updateNewsArticle,
+  updateNewsAutomationSettings,
   type NewsArticleInput
 } from '../../services/repository';
 import {
+  DEFAULT_AUTOMATION_SETTINGS,
   NEWS_CATEGORIES,
   resolvePublicAssetUrl,
   type NewsAdditionalImage,
   type NewsArticle,
+  type NewsAutomationLog,
+  type NewsAutomationSettings,
+  type NewsAutomationSource,
   type NewsBlockType,
   type NewsCategory,
   type NewsContentBlock,
@@ -294,6 +311,84 @@ export function AdminNewsManager({
   const [showProseImporter, setShowProseImporter] = useState(false);
   const [previewArticle, setPreviewArticle] = useState<NewsArticle | null>(null);
   const [savedLocalDraftAvailable, setSavedLocalDraftAvailable] = useState(false);
+
+  // Automation state
+  const [adminTab, setAdminTab] = useState<'articles' | 'automation'>('articles');
+  const [autoSettings, setAutoSettings] = useState<NewsAutomationSettings>(DEFAULT_AUTOMATION_SETTINGS);
+  const [maxStoriesInput, setMaxStoriesInput] = useState<number>(DEFAULT_AUTOMATION_SETTINGS.maxStoriesPerRun || 8);
+  const [autoLogs, setAutoLogs] = useState<NewsAutomationLog[]>([]);
+  const [loadingAuto, setLoadingAuto] = useState(false);
+  const [savingAuto, setSavingAuto] = useState(false);
+  const [showRunGuideModal, setShowRunGuideModal] = useState(false);
+
+  useEffect(() => {
+    if (adminTab !== 'automation') return;
+    setLoadingAuto(true);
+    Promise.all([fetchNewsAutomationSettings(), fetchRecentNewsAutomationLogs(10)])
+      .then(([s, l]) => {
+        setAutoSettings(s);
+        setMaxStoriesInput(s.maxStoriesPerRun || 8);
+        setAutoLogs(l);
+      })
+      .catch(() => {
+        // non-blocking
+      })
+      .finally(() => setLoadingAuto(false));
+  }, [adminTab]);
+
+  const handleToggleAutoMaster = async () => {
+    const next = !autoSettings.autoFetchEnabled;
+    setAutoSettings((prev) => ({ ...prev, autoFetchEnabled: next }));
+    try {
+      await updateNewsAutomationSettings({ autoFetchEnabled: next });
+      onNotice(
+        'success',
+        next
+          ? 'Automatic Daily News is enabled (04:00 AM IST).'
+          : 'Automatic Daily News disabled.'
+      );
+    } catch (err) {
+      onNotice('error', err instanceof Error ? err.message : 'Failed to update automation state.');
+    }
+  };
+
+  const handleToggleFeedSource = async (sourceId: string) => {
+    const updated = autoSettings.sources.map((s) =>
+      s.id === sourceId ? { ...s, enabled: !s.enabled } : s
+    );
+    setAutoSettings((prev) => ({ ...prev, sources: updated }));
+    try {
+      await updateNewsAutomationSettings({ sources: updated });
+      onNotice('success', 'Source list updated.');
+    } catch (err) {
+      onNotice('error', err instanceof Error ? err.message : 'Failed to update sources.');
+    }
+  };
+
+  const handleSaveAutomationSettings = async (maxStories: number) => {
+    setSavingAuto(true);
+    try {
+      await updateNewsAutomationSettings({ maxStoriesPerRun: maxStories });
+      setAutoSettings((prev) => ({ ...prev, maxStoriesPerRun: maxStories }));
+      onNotice('success', 'Daily news automation settings saved.');
+    } catch (err) {
+      onNotice('error', err instanceof Error ? err.message : 'Failed to save settings.');
+    } finally {
+      setSavingAuto(false);
+    }
+  };
+
+  const handleRejectDraft = async (article: NewsArticle) => {
+    try {
+      await rejectNewsArticle(article.id, article.contentHash);
+      onNotice(
+        'success',
+        `Draft "${article.title}" rejected and recorded so automation will not re-fetch it.`
+      );
+    } catch (err) {
+      onNotice('error', err instanceof Error ? err.message : 'Failed to reject draft.');
+    }
+  };
 
   // Check if a saved localStorage draft exists on mount
   useEffect(() => {
@@ -670,7 +765,45 @@ export function AdminNewsManager({
             </div>
           </div>
 
-          {/* Local Autosave Restore Notice */}
+          {/* Sub-navigation Tabs */}
+          <div className="flex border-b border-white/[0.08] gap-6">
+            <button
+              type="button"
+              onClick={() => setAdminTab('articles')}
+              className={`flex items-center gap-2 border-b-2 pb-3 text-sm font-medium transition-colors ${
+                adminTab === 'articles'
+                  ? 'border-[#6366F1] text-white'
+                  : 'border-transparent text-[#9CA3AF] hover:text-[#D1D5DB]'
+              }`}
+            >
+              <Newspaper className="h-4 w-4" />
+              <span>Articles Catalog ({articles.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminTab('automation')}
+              className={`flex items-center gap-2 border-b-2 pb-3 text-sm font-medium transition-colors ${
+                adminTab === 'automation'
+                  ? 'border-[#6366F1] text-white'
+                  : 'border-transparent text-[#9CA3AF] hover:text-[#D1D5DB]'
+              }`}
+            >
+              <Bot className="h-4 w-4" />
+              <span>Daily Tech News Automation</span>
+              <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] font-semibold text-indigo-300">
+                04:00 AM IST
+              </span>
+              {stats.drafts > 0 && (
+                <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                  {stats.drafts} Drafts to Review
+                </span>
+              )}
+            </button>
+          </div>
+
+          {adminTab === 'articles' ? (
+            <>
+              {/* Local Autosave Restore Notice */}
           {savedLocalDraftAvailable && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-500/30 bg-indigo-950/25 px-4 py-3 text-xs text-indigo-200">
               <span className="flex items-center gap-2">
@@ -856,9 +989,17 @@ export function AdminNewsManager({
                               />
                             </button>
                             <div className="min-w-0">
-                              <p className="font-medium text-[#F9FAFB] line-clamp-1">
-                                {article.title}
-                              </p>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <p className="font-medium text-[#F9FAFB] line-clamp-1">
+                                  {article.title}
+                                </p>
+                                {article.isAutomated && (
+                                  <span className="inline-flex items-center gap-1 rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-medium text-indigo-300">
+                                    <Bot className="h-3 w-3" />
+                                    {article.publisher || 'Automated'}
+                                  </span>
+                                )}
+                              </div>
                               <p className="text-xs font-mono text-[#9CA3AF] truncate max-w-md">
                                 /news/{article.slug} &middot; {article.readingTimeMinutes} min read
                               </p>
@@ -931,6 +1072,16 @@ export function AdminNewsManager({
                                 <Eye className="h-4 w-4" />
                               </button>
                             )}
+                            {article.status === 'draft' && (
+                              <button
+                                type="button"
+                                onClick={() => void handleRejectDraft(article)}
+                                title="Reject Draft (Permanently prevents re-fetching)"
+                                className="rounded-md p-1.5 text-amber-400 hover:bg-amber-950/40"
+                              >
+                                <XCircle className="h-4 w-4" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => void handleDuplicate(article)}
@@ -953,7 +1104,7 @@ export function AdminNewsManager({
                                 onRequestDelete(
                                   `Delete news article "${article.title}" permanently?`,
                                   async () => {
-                                    await deleteNewsArticle(article.id);
+                                    await deleteNewsArticle(article.id, article.contentHash);
                                     onNotice('success', 'News article deleted.');
                                   }
                                 )
@@ -983,6 +1134,308 @@ export function AdminNewsManager({
           </p>
         </>
       ) : (
+        /* DAILY TECH NEWS AUTOMATION VIEW */
+        <div className="space-y-6">
+          {/* Status & Architecture Banner */}
+          <div className="rounded-2xl border border-indigo-500/30 bg-gradient-to-r from-indigo-950/30 via-[#090F1C] to-cyan-950/20 p-5 sm:p-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-400">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Scheduled Runner: GitHub Actions
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-xs font-semibold text-indigo-300">
+                    <Clock className="h-3.5 w-3.5" />
+                    04:00 AM IST (22:30 UTC Daily)
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-300">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Strict Draft Approval Mode
+                  </span>
+                </div>
+                <h2 className="font-display text-xl font-bold text-[#F9FAFB]">
+                  Daily Technology News Automation System
+                </h2>
+                <p className="text-sm text-[#9CA3AF] max-w-3xl leading-relaxed">
+                  Every morning at 04:00 AM IST, a serverless GitHub Actions runner fetches trusted publisher feeds, sanitizes tracking URLs, checks SHA-256 content hashes against past history (including rejected and deleted stories), and writes clean drafts into Cloud Firestore.
+                  <strong className="text-white"> All stories require your review and manual approval before publishing.</strong>
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowRunGuideModal(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#111827] px-3.5 py-2 text-xs font-medium text-[#F9FAFB] hover:bg-white/10"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
+                  <span>Setup &amp; Manual Dispatch</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={loadingAuto}
+                  onClick={() => {
+                    setLoadingAuto(true);
+                    Promise.all([fetchNewsAutomationSettings(), fetchRecentNewsAutomationLogs(10)])
+                      .then(([s, l]) => {
+                        setAutoSettings(s);
+                        setMaxStoriesInput(s.maxStoriesPerRun || 8);
+                        setAutoLogs(l);
+                        onNotice('success', 'Automation status and logs reloaded.');
+                      })
+                      .catch(() => onNotice('error', 'Failed to refresh logs.'))
+                      .finally(() => setLoadingAuto(false));
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#111827] px-3.5 py-2 text-xs font-medium text-[#9CA3AF] hover:text-white hover:bg-white/10 disabled:opacity-60"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${loadingAuto ? 'animate-spin' : ''}`} />
+                  <span>Refresh</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Master Settings & Queue Card */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            {/* Master Switch */}
+            <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-[#9CA3AF]">Master Switch</p>
+                  <h3 className="font-medium text-[#F9FAFB]">Automatic Daily Ingestion</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleToggleAutoMaster()}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                    autoSettings.autoFetchEnabled ? 'bg-indigo-600' : 'bg-gray-700'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      autoSettings.autoFetchEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+              <p className="text-xs text-[#9CA3AF] leading-relaxed">
+                {autoSettings.autoFetchEnabled
+                  ? 'Enabled: The scheduled GitHub Actions runner will ingest fresh stories at 04:00 AM IST daily.'
+                  : 'Disabled: Ingestion will be skipped during scheduled cron runs until re-enabled.'}
+              </p>
+            </div>
+
+            {/* Daily Story Cap */}
+            <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-5 space-y-3">
+              <div>
+                <p className="text-xs text-[#9CA3AF]">Daily Story Limit</p>
+                <h3 className="font-medium text-[#F9FAFB]">Max Drafts Per Run</h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={25}
+                  value={maxStoriesInput}
+                  onChange={(e) => setMaxStoriesInput(Math.max(1, Math.min(25, Number(e.target.value) || 1)))}
+                  className="w-24 rounded-lg border border-white/10 bg-[#090F1C] px-3 py-1.5 text-sm font-mono text-[#F9FAFB]"
+                />
+                <button
+                  type="button"
+                  disabled={savingAuto || maxStoriesInput === autoSettings.maxStoriesPerRun}
+                  onClick={() => void handleSaveAutomationSettings(maxStoriesInput)}
+                  className="rounded-lg bg-[#6366F1] px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                >
+                  {savingAuto ? 'Saving...' : 'Save Limit'}
+                </button>
+              </div>
+              <p className="text-[11px] text-[#9CA3AF]">
+                Recommended: 6–10 stories per day to maintain high editorial quality without cluttering drafts.
+              </p>
+            </div>
+
+            {/* Drafts Review Queue */}
+            <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-[#9CA3AF]">Drafts Waiting Review</p>
+                  <h3 className="font-mono text-2xl font-bold text-amber-400 tabular-nums">
+                    {stats.drafts}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAdminTab('articles');
+                    setStatusFilter('draft');
+                  }}
+                  className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/20"
+                >
+                  Review Drafts Queue &rarr;
+                </button>
+              </div>
+              <p className="text-[11px] text-[#9CA3AF] leading-relaxed">
+                Automated stories wait in draft state. You can edit content, adjust categories, or click "Reject" to remove and permanently prevent re-fetching.
+              </p>
+            </div>
+          </div>
+
+          {/* Feed Sources Management */}
+          <div className="rounded-xl border border-white/[0.08] bg-[#111827] overflow-hidden">
+            <div className="border-b border-white/[0.08] px-5 py-3.5 flex items-center justify-between">
+              <div>
+                <h3 className="font-medium text-[#F9FAFB]">Trusted Publisher Sources (RSS / Atom)</h3>
+                <p className="text-xs text-[#9CA3AF]">
+                  5 verified public feeds configured with tracking sanitization and source attribution.
+                </p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-white/[0.08] bg-[#090F1C] text-[#9CA3AF]">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Source / Publisher</th>
+                    <th className="px-4 py-3 font-medium">Feed Endpoint</th>
+                    <th className="px-4 py-3 font-medium">Primary Topic</th>
+                    <th className="px-4 py-3 font-medium">Format</th>
+                    <th className="px-4 py-3 text-right font-medium">Status / Toggle</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.04]">
+                  {autoSettings.sources.map((src) => (
+                    <tr key={src.id} className="hover:bg-white/[0.02]">
+                      <td className="px-4 py-3 font-medium text-[#F9FAFB] whitespace-nowrap">
+                        {src.name}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[#9CA3AF] truncate max-w-xs">
+                        <a
+                          href={src.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-indigo-300 hover:underline inline-flex items-center gap-1"
+                        >
+                          <span>{src.url}</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </td>
+                      <td className="px-4 py-3 text-[#D1D5DB] whitespace-nowrap">
+                        {src.defaultCategory}
+                      </td>
+                      <td className="px-4 py-3 text-[#9CA3AF] uppercase font-mono">
+                        RSS / Atom
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleFeedSource(src.id)}
+                          className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                            src.enabled
+                              ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                              : 'bg-white/10 text-[#9CA3AF] hover:bg-white/15'
+                          }`}
+                        >
+                          {src.enabled ? 'Enabled' : 'Disabled'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Execution History & Logs */}
+          <div className="rounded-xl border border-white/[0.08] bg-[#111827] overflow-hidden">
+            <div className="border-b border-white/[0.08] px-5 py-3.5 flex items-center justify-between">
+              <div>
+                <h3 className="font-medium text-[#F9FAFB]">Recent Automation Runs</h3>
+                <p className="text-xs text-[#9CA3AF]">
+                  Audit logs recorded by the GitHub Actions ingestion runner in Firestore collection `news_automation_logs`.
+                </p>
+              </div>
+              <span className="text-xs font-mono text-[#9CA3AF]">
+                {autoLogs.length} recent runs
+              </span>
+            </div>
+            {autoLogs.length === 0 ? (
+              <div className="p-8 text-center text-xs text-[#9CA3AF]">
+                No automation logs recorded yet. Once your GitHub Actions workflow runs at 04:00 AM IST or via manual dispatch, execution logs will appear here.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-white/[0.08] bg-[#090F1C] text-[#9CA3AF]">
+                    <tr>
+                      <th className="px-4 py-3 font-medium">Timestamp (IST)</th>
+                      <th className="px-4 py-3 font-medium">Trigger</th>
+                      <th className="px-4 py-3 font-medium">Result</th>
+                      <th className="px-4 py-3 font-medium tabular-nums">Fetched</th>
+                      <th className="px-4 py-3 font-medium tabular-nums">Drafts Created</th>
+                      <th className="px-4 py-3 font-medium tabular-nums">Duplicates Skipped</th>
+                      <th className="px-4 py-3 font-medium">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.04]">
+                    {autoLogs.map((log) => {
+                      const logDate = log.startedAt instanceof Date ? log.startedAt : new Date(log.startedAt);
+                      const durationMs = log.completedAt && log.startedAt ? new Date(log.completedAt).getTime() - new Date(log.startedAt).getTime() : 0;
+                      return (
+                        <tr key={log.id} className="hover:bg-white/[0.02]">
+                          <td className="px-4 py-3 text-[#D1D5DB] whitespace-nowrap font-mono">
+                            <div>{formatKolkataDate(logDate)}</div>
+                            <div className="text-[11px] text-[#6B7280]">
+                              {formatKolkataTime(logDate)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-[#9CA3AF] whitespace-nowrap">
+                            <span className="rounded bg-white/5 px-2 py-0.5 font-mono text-[11px]">
+                              {log.triggeredBy}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                log.status === 'success'
+                                  ? 'bg-emerald-500/15 text-emerald-300'
+                                  : log.status === 'partial'
+                                  ? 'bg-amber-500/15 text-amber-300'
+                                  : 'bg-rose-500/15 text-rose-300'
+                              }`}
+                            >
+                              {log.status === 'success' && <CheckCircle2 className="h-3 w-3" />}
+                              {log.status}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 font-mono text-[#D1D5DB] tabular-nums">
+                            {log.storiesFetched}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-emerald-400 font-semibold tabular-nums">
+                            +{log.draftsCreated}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-[#9CA3AF] tabular-nums">
+                            {log.duplicatesSkipped}
+                          </td>
+                          <td className="px-4 py-3 text-[#9CA3AF] max-w-xs truncate">
+                            {log.errors && log.errors.length > 0 ? (
+                              <span className="text-amber-400 truncate block">
+                                {log.errors.join('; ')}
+                              </span>
+                            ) : (
+                              <span>{durationMs}ms</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  ) : (
         /* ARTICLE EDITOR WORKSPACE */
         <form onSubmit={(e) => void handleSaveArticle(e)} className="space-y-6">
           {/* Top Sticky Action Header */}
@@ -2230,6 +2683,89 @@ export function AdminNewsManager({
             </div>
             <div className="px-5 py-8 sm:px-8 sm:py-10">
               <NewsArticleRenderer article={previewArticle} isPreview />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* GitHub Actions & Secret Setup Modal */}
+      {showRunGuideModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Daily News Automation Setup Guide"
+          className="fixed inset-0 z-50 overflow-y-auto bg-black/85 p-3 sm:p-6 backdrop-blur-sm"
+        >
+          <div className="mx-auto max-w-2xl rounded-2xl border border-white/15 bg-[#030712] p-6 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
+              <div>
+                <h3 className="font-display text-lg font-bold text-[#F9FAFB]">
+                  Daily Tech News Automation Guide
+                </h3>
+                <p className="text-xs text-[#9CA3AF]">
+                  How GitHub Actions runs the daily ingestion engine safely.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRunGuideModal(false)}
+                className="rounded-lg border border-white/15 p-1.5 text-[#9CA3AF] hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 text-xs text-[#D1D5DB] leading-relaxed">
+              <div className="rounded-lg border border-indigo-500/20 bg-indigo-950/20 p-3.5 space-y-1.5">
+                <p className="font-semibold text-indigo-300">1. GitHub Actions Schedule</p>
+                <p className="text-[#9CA3AF]">
+                  The workflow <code className="text-white bg-black/40 px-1 py-0.5 rounded">.github/workflows/daily-tech-news.yml</code> is configured to run daily at <strong className="text-white">04:00 AM IST</strong> (which corresponds to <strong className="text-white">22:30 UTC</strong> via <code className="text-white bg-black/40 px-1 py-0.5 rounded">30 22 * * *</code>).
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-amber-500/20 bg-amber-950/20 p-3.5 space-y-1.5">
+                <p className="font-semibold text-amber-300">2. Required GitHub Repository Secret</p>
+                <p className="text-[#9CA3AF]">
+                  To allow the GitHub Actions runner to write drafts into Firestore securely without exposing any secrets in the frontend bundle:
+                </p>
+                <ol className="list-decimal pl-4 space-y-1 text-[#9CA3AF]">
+                  <li>Go to your GitHub repository &rarr; <strong>Settings</strong> &rarr; <strong>Secrets and variables</strong> &rarr; <strong>Actions</strong>.</li>
+                  <li>Click <strong>New repository secret</strong>.</li>
+                  <li>Name: <code className="text-amber-200 font-mono">FIREBASE_SERVICE_ACCOUNT_JSON</code></li>
+                  <li>Value: Paste the entire JSON service account key downloaded from Firebase Console (Project Settings &rarr; Service Accounts &rarr; Generate New Private Key).</li>
+                </ol>
+              </div>
+
+              <div className="rounded-lg border border-emerald-500/20 bg-emerald-950/20 p-3.5 space-y-1.5">
+                <p className="font-semibold text-emerald-300">3. Triggering a Manual Run Immediately</p>
+                <p className="text-[#9CA3AF]">
+                  You do not have to wait for 04:00 AM IST to test:
+                </p>
+                <ol className="list-decimal pl-4 space-y-1 text-[#9CA3AF]">
+                  <li>In GitHub, click the <strong>Actions</strong> tab.</li>
+                  <li>Select <strong>Daily Tech News Automation</strong> on the left.</li>
+                  <li>Click <strong>Run workflow</strong> dropdown.</li>
+                  <li>(Optional) Leave <em>dry_run</em> unchecked to create drafts, or check it to test without saving.</li>
+                  <li>Click <strong>Run workflow</strong>.</li>
+                </ol>
+              </div>
+
+              <div className="rounded-lg border border-white/10 bg-[#090F1C] p-3.5 space-y-1.5">
+                <p className="font-semibold text-[#F9FAFB]">4. Anti-Duplicate &amp; Rejection Protection</p>
+                <p className="text-[#9CA3AF]">
+                  Every ingested story has its canonical URL and headline hashed via SHA-256. If you reject or delete a draft in this Admin Panel, the hash is marked as <code className="text-white">rejected</code> or <code className="text-white">deleted</code> in Firestore. Subsequent runs will permanently skip that story so you never see unwanted news repeatedly.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setShowRunGuideModal(false)}
+                className="rounded-lg bg-[#6366F1] px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500"
+              >
+                Got It
+              </button>
             </div>
           </div>
         </div>
