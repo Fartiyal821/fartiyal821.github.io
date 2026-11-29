@@ -5,7 +5,7 @@ import { Breadcrumbs } from '../components/Breadcrumbs';
 import { ProductCard } from '../components/ProductCard';
 import { SeoHead } from '../components/SeoHead';
 import { subscribePublishedProducts } from '../services/repository';
-import { PRODUCT_CATEGORIES, type AffiliateProduct } from '../types';
+import { PRODUCT_CATEGORIES, SITE_ORIGIN, type AffiliateProduct } from '../types';
 
 export function AffiliateProductsPage() {
   const [products, setProducts] = useState<AffiliateProduct[]>([]);
@@ -46,6 +46,7 @@ export function AffiliateProductsPage() {
       <SeoHead
         title="Recommended Technology Products for Programmers – Short Study"
         description="Explore practical developer keyboards, laptops, audio equipment, storage devices, and study accessories with transparent specifications and disclosures."
+        canonicalUrl={`${SITE_ORIGIN}/affiliate-products`}
       />
 
       <div className="mx-auto max-w-6xl px-5 py-10 sm:px-6 sm:py-12">

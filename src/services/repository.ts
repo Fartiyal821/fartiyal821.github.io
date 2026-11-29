@@ -21,7 +21,13 @@ import {
 } from 'firebase/firestore';
 import { AUTHORIZED_ADMIN_EMAIL, auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { normalizeImageInputUrl, parseGoogleDriveInput } from '../lib/googleDrive';
-import { createBlockId, estimateReadingTime } from '../lib/newsFormat';
+import {
+  buildNewsSearchTokens,
+  createBlockId,
+  estimateReadingTime,
+  normalizeSearchQueryTerms,
+  scorePublishedArticleMatch
+} from '../lib/newsFormat';
 import {
   validateNewsImageUrl,
   validateSafeHref,
@@ -771,6 +777,13 @@ function mapNewsArticle(id: string, data: Record<string, unknown>): NewsArticle 
     ? data.content.map((b, idx) => mapNewsContentBlock(b, idx))
     : [];
 
+  const rawKeywords = Array.isArray(data.keywords)
+    ? data.keywords.map((k) => String(k).trim()).filter(Boolean).slice(0, 15)
+    : [];
+  const rawSearchTokens = Array.isArray(data.searchTokens)
+    ? data.searchTokens.map((t) => String(t).trim()).filter(Boolean).slice(0, 50)
+    : [];
+
   return {
     id,
     title: String(data.title || ''),
@@ -795,7 +808,9 @@ function mapNewsArticle(id: string, data: Record<string, unknown>): NewsArticle 
     createdAt: toDate(data.createdAt),
     updatedAt: toDate(data.updatedAt),
     authorUid: String(data.authorUid || ''),
-    seo
+    seo,
+    keywords: rawKeywords,
+    searchTokens: rawSearchTokens
   };
 }
 
@@ -816,6 +831,7 @@ export interface NewsArticleInput {
   publishedAt: Date | null;
   scheduledAt: Date | null;
   seo: NewsSeoMetadata;
+  keywords?: string[];
 }
 
 function sanitizeNewsContentBlocks(blocks: NewsContentBlock[]): NewsContentBlock[] {
@@ -995,7 +1011,22 @@ function buildValidatedNewsFields(input: NewsArticleInput) {
         : ''
   };
 
-  const readingTimeMinutes = estimateReadingTime(excerpt, content);
+  const readingTimeMinutes = Math.round(estimateReadingTime(excerpt, content));
+
+  const keywords = (input.keywords || [])
+    .map((k) => k.trim().slice(0, 60))
+    .filter(Boolean)
+    .slice(0, 15);
+
+  const searchTokens = buildNewsSearchTokens({
+    title,
+    subtitle: input.subtitle.trim().slice(0, 240),
+    excerpt,
+    category: input.category,
+    author,
+    slug,
+    keywords
+  });
 
   let publishedAtValue: ReturnType<typeof Timestamp.fromDate> | ReturnType<typeof serverTimestamp> | null =
     input.publishedAt ? Timestamp.fromDate(input.publishedAt) : null;
@@ -1033,7 +1064,9 @@ function buildValidatedNewsFields(input: NewsArticleInput) {
     readingTimeMinutes,
     publishedAt: publishedAtValue,
     scheduledAt: scheduledAtValue,
-    seo
+    seo,
+    keywords,
+    searchTokens
   };
 }
 
@@ -1049,6 +1082,39 @@ export interface NewsPageResult {
   items: NewsArticle[];
   hasMore: boolean;
   nextCursor: QueryDocumentSnapshot<DocumentData> | null;
+}
+
+function isTransientFirestoreError(err: unknown): boolean {
+  const code = (err as { code?: string } | null)?.code;
+  const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+  return (
+    code === 'unavailable' ||
+    code === 'deadline-exceeded' ||
+    msg.includes('client is offline') ||
+    msg.includes('could not reach cloud firestore') ||
+    msg.includes('unavailable')
+  );
+}
+
+async function runWithTransientRetry<T>(task: () => Promise<T>): Promise<T> {
+  try {
+    return await task();
+  } catch (err) {
+    if (isTransientFirestoreError(err)) {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      try {
+        return await task();
+      } catch (retryErr) {
+        if (isTransientFirestoreError(retryErr)) {
+          throw new Error(
+            'Unable to reach the Short Study database right now. Please check your internet connection and tap Retry.'
+          );
+        }
+        throw retryErr;
+      }
+    }
+    throw err;
+  }
 }
 
 export async function fetchPublishedNewsPage(options: {
@@ -1069,92 +1135,100 @@ export async function fetchPublishedNewsPage(options: {
   }
   constraints.push(limit(pageSize + 1));
 
-  try {
-    const snap = await getDocs(query(collection(db, path), ...constraints));
-    const hasMore = snap.docs.length > pageSize;
-    const pageDocs = hasMore ? snap.docs.slice(0, pageSize) : snap.docs;
-    const items = pageDocs.map((d) => mapNewsArticle(d.id, d.data() as Record<string, unknown>));
-    const nextCursor = pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null;
-    return { items, hasMore, nextCursor };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    // Fallback if composite index is still building or missing in Firestore
-    if (message.includes('failed-precondition') || message.includes('requires an index')) {
-      const snap = await getDocs(query(collection(db, path), where('status', '==', 'published')));
-      const sorted = snap.docs
-        .map((d) => mapNewsArticle(d.id, d.data() as Record<string, unknown>))
-        .filter((item) => category === 'All' || item.category === category)
-        .sort((a, b) => {
-          const aTime = (a.publishedAt || a.updatedAt).getTime();
-          const bTime = (b.publishedAt || b.updatedAt).getTime();
-          return bTime - aTime;
-        });
-      return {
-        items: sorted.slice(0, pageSize),
-        hasMore: sorted.length > pageSize,
-        nextCursor: null
-      };
+  return runWithTransientRetry(async () => {
+    try {
+      const snap = await getDocs(query(collection(db, path), ...constraints));
+      const hasMore = snap.docs.length > pageSize;
+      const pageDocs = hasMore ? snap.docs.slice(0, pageSize) : snap.docs;
+      const items = pageDocs.map((d) => mapNewsArticle(d.id, d.data() as Record<string, unknown>));
+      const nextCursor = pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null;
+      return { items, hasMore, nextCursor };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      // Fallback if composite index is still building or missing in Firestore
+      if (message.includes('failed-precondition') || message.includes('requires an index')) {
+        const snap = await getDocs(query(collection(db, path), where('status', '==', 'published')));
+        const sorted = snap.docs
+          .map((d) => mapNewsArticle(d.id, d.data() as Record<string, unknown>))
+          .filter((item) => category === 'All' || item.category === category)
+          .sort((a, b) => {
+            const aTime = (a.publishedAt || a.updatedAt).getTime();
+            const bTime = (b.publishedAt || b.updatedAt).getTime();
+            return bTime - aTime;
+          });
+        return {
+          items: sorted.slice(0, pageSize),
+          hasMore: sorted.length > pageSize,
+          nextCursor: null
+        };
+      }
+      throw err;
     }
-    throw err;
-  }
+  });
 }
 
 export async function fetchPublishedNewsCategories(): Promise<NewsCategory[]> {
-  const snap = await getDocs(query(collection(db, 'news'), where('status', '==', 'published')));
-  const found = new Set<NewsCategory>();
-  for (const docSnap of snap.docs) {
-    const cat = (docSnap.data() as Record<string, unknown>).category;
-    if (NEWS_CATEGORIES.includes(cat as NewsCategory)) {
-      found.add(cat as NewsCategory);
+  return runWithTransientRetry(async () => {
+    const snap = await getDocs(query(collection(db, 'news'), where('status', '==', 'published')));
+    const found = new Set<NewsCategory>();
+    for (const docSnap of snap.docs) {
+      const cat = (docSnap.data() as Record<string, unknown>).category;
+      if (NEWS_CATEGORIES.includes(cat as NewsCategory)) {
+        found.add(cat as NewsCategory);
+      }
     }
-  }
-  return NEWS_CATEGORIES.filter((cat) => found.has(cat));
+    return NEWS_CATEGORIES.filter((cat) => found.has(cat));
+  });
 }
 
 export async function fetchFeaturedNews(maxItems = 3): Promise<NewsArticle[]> {
   const path = 'news';
-  try {
-    const snap = await getDocs(
-      query(
-        collection(db, path),
-        where('status', '==', 'published'),
-        where('isFeatured', '==', true),
-        orderBy('publishedAt', 'desc'),
-        limit(maxItems)
-      )
-    );
-    return snap.docs.map((d) => mapNewsArticle(d.id, d.data() as Record<string, unknown>));
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (message.includes('failed-precondition') || message.includes('requires an index')) {
-      const snap = await getDocs(query(collection(db, path), where('status', '==', 'published')));
-      return snap.docs
-        .map((d) => mapNewsArticle(d.id, d.data() as Record<string, unknown>))
-        .filter((a) => a.isFeatured)
-        .sort((a, b) => {
-          const aTime = (a.publishedAt || a.updatedAt).getTime();
-          const bTime = (b.publishedAt || b.updatedAt).getTime();
-          return bTime - aTime;
-        })
-        .slice(0, maxItems);
+  return runWithTransientRetry(async () => {
+    try {
+      const snap = await getDocs(
+        query(
+          collection(db, path),
+          where('status', '==', 'published'),
+          where('isFeatured', '==', true),
+          orderBy('publishedAt', 'desc'),
+          limit(maxItems)
+        )
+      );
+      return snap.docs.map((d) => mapNewsArticle(d.id, d.data() as Record<string, unknown>));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (message.includes('failed-precondition') || message.includes('requires an index')) {
+        const snap = await getDocs(query(collection(db, path), where('status', '==', 'published')));
+        return snap.docs
+          .map((d) => mapNewsArticle(d.id, d.data() as Record<string, unknown>))
+          .filter((a) => a.isFeatured)
+          .sort((a, b) => {
+            const aTime = (a.publishedAt || a.updatedAt).getTime();
+            const bTime = (b.publishedAt || b.updatedAt).getTime();
+            return bTime - aTime;
+          })
+          .slice(0, maxItems);
+      }
+      throw err;
     }
-    throw err;
-  }
+  });
 }
 
 export async function fetchPublishedNewsBySlug(slug: string): Promise<NewsArticle | null> {
   const cleanSlug = sanitizeSlug(slug);
   if (!cleanSlug) return null;
-  const q = query(
-    collection(db, 'news'),
-    where('status', '==', 'published'),
-    where('slug', '==', cleanSlug),
-    limit(1)
-  );
-  const snap = await getDocs(q);
-  if (snap.empty) return null;
-  const d = snap.docs[0];
-  return mapNewsArticle(d.id, d.data() as Record<string, unknown>);
+  return runWithTransientRetry(async () => {
+    const q = query(
+      collection(db, 'news'),
+      where('status', '==', 'published'),
+      where('slug', '==', cleanSlug),
+      limit(1)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) return null;
+    const d = snap.docs[0];
+    return mapNewsArticle(d.id, d.data() as Record<string, unknown>);
+  });
 }
 
 export async function fetchRelatedNews(
@@ -1179,6 +1253,175 @@ export async function fetchRelatedNews(
     if (combined.length >= maxItems) break;
   }
   return combined.slice(0, maxItems);
+}
+
+interface StaticNewsIndexRecord {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle?: string;
+  excerpt: string;
+  category: NewsCategory;
+  author: string;
+  isFeatured?: boolean;
+  readingTimeMinutes?: number;
+  publishedAt?: string;
+  updatedAt?: string;
+  featuredImageUrl?: string;
+  featuredImageAlt?: string;
+  keywords?: string[];
+}
+
+let cachedStaticNewsIndex: NewsArticle[] | null = null;
+
+async function loadStaticNewsSearchIndex(): Promise<NewsArticle[]> {
+  if (cachedStaticNewsIndex) return cachedStaticNewsIndex;
+  if (typeof fetch !== 'function') return [];
+  try {
+    const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+    const res = await fetch(`${base}/news-search-index.json`, { cache: 'default' });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { articles?: StaticNewsIndexRecord[] };
+    if (!Array.isArray(data?.articles)) return [];
+    cachedStaticNewsIndex = data.articles.map((rec) => {
+      const pubDate = rec.publishedAt ? new Date(rec.publishedAt) : new Date();
+      const updDate = rec.updatedAt ? new Date(rec.updatedAt) : pubDate;
+      const category = NEWS_CATEGORIES.includes(rec.category) ? rec.category : 'Technology';
+      return {
+        id: rec.id,
+        slug: rec.slug,
+        title: rec.title,
+        subtitle: rec.subtitle || '',
+        category,
+        excerpt: rec.excerpt,
+        content: [],
+        featuredImage: {
+          url: rec.featuredImageUrl || '',
+          alt: rec.featuredImageAlt || rec.title,
+          caption: '',
+          credit: '',
+          sourceUrl: ''
+        },
+        images: [],
+        videos: [],
+        sources: [],
+        author: rec.author || 'Short Study Editorial',
+        status: 'published',
+        isFeatured: Boolean(rec.isFeatured),
+        readingTimeMinutes: rec.readingTimeMinutes || 1,
+        publishedAt: pubDate,
+        scheduledAt: null,
+        createdAt: pubDate,
+        updatedAt: updDate,
+        authorUid: '',
+        seo: { title: '', description: '', canonicalUrl: '', socialImage: '' },
+        keywords: Array.isArray(rec.keywords) ? rec.keywords : []
+      };
+    });
+    return cachedStaticNewsIndex;
+  } catch {
+    return [];
+  }
+}
+
+export { scorePublishedArticleMatch };
+
+/**
+ * Full-collection search over published articles only.
+ * Combines pre-built /news-search-index.json with targeted Firestore queries
+ * (searchTokens array-contains + published fallback for articles lacking searchTokens)
+ * so search reaches beyond the currently loaded 9-item page while never exposing drafts or scheduled posts.
+ */
+export async function searchPublishedNews(options: {
+  queryText: string;
+  category?: NewsCategory | 'All';
+}): Promise<NewsArticle[]> {
+  const { queryText, category = 'All' } = options;
+  const trimmed = queryText.trim();
+  if (!trimmed) return [];
+
+  const terms = normalizeSearchQueryTerms(trimmed);
+
+  const [staticItems, firestoreItems] = await Promise.all([
+    loadStaticNewsSearchIndex(),
+    runWithTransientRetry(async () => {
+      const merged = new Map<string, NewsArticle>();
+      const primaryToken = terms[0];
+
+      if (primaryToken) {
+        try {
+          const tokenSnap = await getDocs(
+            query(
+              collection(db, 'news'),
+              where('status', '==', 'published'),
+              where('searchTokens', 'array-contains', primaryToken),
+              limit(30)
+            )
+          );
+          for (const docSnap of tokenSnap.docs) {
+            const art = mapNewsArticle(docSnap.id, docSnap.data() as Record<string, unknown>);
+            if (art.status === 'published') merged.set(art.id, art);
+          }
+        } catch {
+          // Proceed cleanly to general published fallback query
+        }
+      }
+
+      // Also scan recent published collection batch to match legacy articles without searchTokens
+      // or substring matches across headlines/authors/topics.
+      try {
+        const recentConstraints: QueryConstraint[] = [where('status', '==', 'published')];
+        if (category !== 'All') {
+          recentConstraints.push(where('category', '==', category));
+        }
+        recentConstraints.push(orderBy('publishedAt', 'desc'));
+        recentConstraints.push(limit(50));
+        const recentSnap = await getDocs(query(collection(db, 'news'), ...recentConstraints));
+        for (const docSnap of recentSnap.docs) {
+          if (!merged.has(docSnap.id)) {
+            const art = mapNewsArticle(docSnap.id, docSnap.data() as Record<string, unknown>);
+            if (art.status === 'published') merged.set(art.id, art);
+          }
+        }
+      } catch {
+        const basicSnap = await getDocs(
+          query(collection(db, 'news'), where('status', '==', 'published'), limit(50))
+        );
+        for (const docSnap of basicSnap.docs) {
+          if (!merged.has(docSnap.id)) {
+            const art = mapNewsArticle(docSnap.id, docSnap.data() as Record<string, unknown>);
+            if (art.status === 'published') merged.set(art.id, art);
+          }
+        }
+      }
+
+      return Array.from(merged.values());
+    })
+  ]);
+
+  const byKey = new Map<string, NewsArticle>();
+  for (const item of staticItems) {
+    if (item.status === 'published') {
+      byKey.set(item.slug || item.id, item);
+    }
+  }
+  for (const item of firestoreItems) {
+    if (item.status === 'published') {
+      byKey.set(item.slug || item.id, item);
+    }
+  }
+
+  return Array.from(byKey.values())
+    .filter((item) => item.status === 'published' && (category === 'All' || item.category === category))
+    .map((item) => ({ item, score: scorePublishedArticleMatch(item, trimmed, terms) }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      const aTime = (a.item.publishedAt || a.item.updatedAt).getTime();
+      const bTime = (b.item.publishedAt || b.item.updatedAt).getTime();
+      return bTime - aTime;
+    })
+    .map((entry) => entry.item);
 }
 
 export function subscribeAllNewsAdmin(
@@ -1264,6 +1507,7 @@ export async function unpublishNewsArticle(id: string): Promise<void> {
   try {
     await updateDoc(doc(db, 'news', id), {
       status: 'draft',
+      scheduledAt: null,
       updatedAt: serverTimestamp()
     });
   } catch (error) {
@@ -1303,6 +1547,7 @@ export async function duplicateNewsArticleAsDraft(article: NewsArticle): Promise
     isFeatured: false,
     publishedAt: null,
     scheduledAt: null,
+    keywords: article.keywords || [],
     seo: {
       ...article.seo,
       canonicalUrl: ''

@@ -30,6 +30,8 @@ export function Navbar() {
           <img
             src={logoSrc}
             alt={settings.siteName}
+            width={32}
+            height={32}
             referrerPolicy="no-referrer"
             className="h-8 w-8 rounded-lg object-cover ring-1 ring-white/15"
           />

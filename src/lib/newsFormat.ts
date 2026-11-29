@@ -1,4 +1,4 @@
-import type { NewsContentBlock } from '../types';
+import type { NewsArticle, NewsContentBlock } from '../types';
 
 export const SITE_TIMEZONE = 'Asia/Kolkata';
 
@@ -220,4 +220,154 @@ export function parseProseToBlocks(rawText: string): NewsContentBlock[] {
   }
 
   return blocks;
+}
+
+const SEARCH_STOP_WORDS = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'from',
+  'that',
+  'this',
+  'into',
+  'over',
+  'your',
+  'have',
+  'has',
+  'are',
+  'was',
+  'were',
+  'will',
+  'can',
+  'not',
+  'but',
+  'its',
+  'you',
+  'our',
+  'out',
+  'new',
+  'how',
+  'why',
+  'what',
+  'when',
+  'who'
+]);
+
+export function normalizeSearchQueryTerms(queryText: string): string[] {
+  return queryText
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2)
+    .slice(0, 10);
+}
+
+export function buildNewsSearchTokens(input: {
+  title: string;
+  subtitle?: string;
+  excerpt?: string;
+  category?: string;
+  author?: string;
+  slug?: string;
+  keywords?: string[];
+}): string[] {
+  const orderedSources = [
+    ...(input.keywords || []),
+    input.title,
+    input.slug ? input.slug.replace(/-/g, ' ') : '',
+    input.category || '',
+    input.subtitle || '',
+    input.author || '',
+    input.excerpt || ''
+  ];
+
+  const tokens: string[] = [];
+  const seen = new Set<string>();
+
+  for (const source of orderedSources) {
+    if (!source) continue;
+    const words = source.toLowerCase().split(/[^a-z0-9]+/);
+    for (const word of words) {
+      const clean = word.trim().slice(0, 40);
+      if (clean.length < 2 || SEARCH_STOP_WORDS.has(clean)) continue;
+      if (!seen.has(clean)) {
+        seen.add(clean);
+        tokens.push(clean);
+        if (tokens.length >= 50) return tokens;
+      }
+    }
+  }
+
+  return tokens;
+}
+
+/**
+ * Expands a single paragraph block that contains multi-line Markdown headings, lists,
+ * quotes, or fenced code into properly structured NewsContentBlocks without modifying stored data.
+ */
+export function expandNewsContentBlock(block: NewsContentBlock): NewsContentBlock[] {
+  if (block.type !== 'paragraph' || !block.text) {
+    return [block];
+  }
+
+  const raw = block.text.replace(/\r\n/g, '\n');
+  const hasBlockSyntax =
+    /(?:^|\n)\s*(?:#{1,3}\s+|[-*]\s+|\d+\.\s+|>\s+|```)/.test(raw) || raw.includes('\n\n');
+
+  if (!hasBlockSyntax) {
+    return [block];
+  }
+
+  const parsed = parseProseToBlocks(raw);
+  if (parsed.length === 0) {
+    return [block];
+  }
+
+  return parsed.map((sub, idx) => ({
+    ...sub,
+    id: `${block.id}-sub-${idx}`
+  }));
+}
+
+export function scorePublishedArticleMatch(
+  article: NewsArticle,
+  rawQuery: string,
+  terms: string[]
+): number {
+  if (article.status !== 'published') return 0;
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return 1;
+
+  const title = article.title.toLowerCase();
+  const subtitle = article.subtitle.toLowerCase();
+  const excerpt = article.excerpt.toLowerCase();
+  const category = article.category.toLowerCase();
+  const author = article.author.toLowerCase();
+  const slug = article.slug.toLowerCase();
+  const keywords = (article.keywords || []).join(' ').toLowerCase();
+
+  let score = 0;
+  if (title.includes(q)) score += 12;
+  if (keywords.includes(q)) score += 10;
+  if (subtitle.includes(q)) score += 8;
+  if (category.includes(q)) score += 6;
+  if (excerpt.includes(q)) score += 5;
+  if (author.includes(q) || slug.includes(q)) score += 4;
+
+  if (terms.length > 0) {
+    let matchedTerms = 0;
+    const haystack = `${title} ${keywords} ${subtitle} ${category} ${author} ${excerpt} ${slug}`;
+    for (const term of terms) {
+      if (haystack.includes(term)) {
+        matchedTerms += 1;
+        if (title.includes(term) || keywords.includes(term)) score += 3;
+        else score += 1;
+      }
+    }
+    if (matchedTerms === 0 && score === 0) return 0;
+    if (matchedTerms === terms.length) score += 4;
+  }
+
+  return score;
 }

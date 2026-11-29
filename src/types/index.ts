@@ -215,18 +215,30 @@ export interface NewsArticle {
   updatedAt: Date;
   authorUid: string;
   seo: NewsSeoMetadata;
+  keywords?: string[];
+  searchTokens?: string[];
 }
+
+export const SITE_ORIGIN = 'https://fartiyal821.github.io';
 
 export const DEFAULT_LOGO_URL = '/assets/aistudio/Minimal_Blue_Coding_Symbol_97742d69.png';
 
 export function resolvePublicAssetUrl(url: string): string {
   if (!url) return url;
   if (/^https?:\/\//i.test(url)) return url;
-  const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+  const base = (import.meta.env?.BASE_URL || '/').replace(/\/$/, '');
   if (url.startsWith('/assets/') || url.startsWith('/pdfs/')) {
     return `${base}${url}`;
   }
   return url;
+}
+
+export function toAbsoluteSiteUrl(pathOrUrl: string): string {
+  const trimmed = (pathOrUrl || '').trim();
+  if (!trimmed) return SITE_ORIGIN;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const normalizedPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return `${SITE_ORIGIN}${normalizedPath}`;
 }
 
 export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {

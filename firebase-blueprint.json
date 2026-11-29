@@ -541,6 +541,14 @@
         "seo": {
           "type": "object",
           "description": "SEO title, description, canonical URL, and social image."
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Optional editorial tags/keywords (max 15)."
+        },
+        "searchTokens": {
+          "type": "array",
+          "description": "Optional normalized lowercase search index tokens (max 50)."
         }
       },
       "required": [

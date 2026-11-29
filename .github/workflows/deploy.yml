@@ -21,7 +21,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - name: Install dependencies
@@ -29,6 +29,12 @@ jobs:
 
       - name: Run typecheck and lint
         run: npm run lint
+
+      - name: Validate Firestore security rules
+        run: npm run test:rules
+
+      - name: Run automated test suite
+        run: npm test
 
       - name: Build production site
         run: npm run build:gh-pages
@@ -38,5 +44,8 @@ jobs:
           test -f docs/index.html
           test -f docs/404.html
           test -f docs/sitemap.xml
+          test -f docs/news-search-index.json
           test -f docs/robots.txt
+          test -f docs/.nojekyll
+          ! grep -q "/Shortstudy/" docs/index.html
           echo "Build verification passed successfully."

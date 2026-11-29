@@ -101,6 +101,7 @@ interface EditorFormState {
   seoDescription: string;
   seoCanonicalUrl: string;
   seoSocialImage: string;
+  keywordsText: string;
 }
 
 function createEmptyEditorState(): EditorFormState {
@@ -137,7 +138,8 @@ function createEmptyEditorState(): EditorFormState {
     seoTitle: '',
     seoDescription: '',
     seoCanonicalUrl: '',
-    seoSocialImage: ''
+    seoSocialImage: '',
+    keywordsText: ''
   };
 }
 
@@ -180,7 +182,8 @@ function articleToEditorState(article: NewsArticle): EditorFormState {
     seoTitle: article.seo.title,
     seoDescription: article.seo.description,
     seoCanonicalUrl: article.seo.canonicalUrl,
-    seoSocialImage: article.seo.socialImage
+    seoSocialImage: article.seo.socialImage,
+    keywordsText: (article.keywords || []).join(', ')
   };
 }
 
@@ -537,6 +540,11 @@ export function AdminNewsManager({
         isFeatured: form.isFeatured,
         publishedAt,
         scheduledAt,
+        keywords: form.keywordsText
+          .split(',')
+          .map((k) => k.trim())
+          .filter(Boolean)
+          .slice(0, 15),
         seo: {
           title: form.seoTitle,
           description: form.seoDescription,
@@ -2121,6 +2129,20 @@ export function AdminNewsManager({
                   />
                 </div>
 
+                <div>
+                  <label className="block text-xs font-medium text-[#D1D5DB] mb-1">
+                    Keywords / Search Tags (comma-separated, optional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={400}
+                    value={form.keywordsText}
+                    onChange={(e) => updateForm({ keywordsText: e.target.value })}
+                    placeholder="typescript, compiler, benchmarks, web-dev"
+                    className="w-full rounded-lg border border-white/10 bg-[#090F1C] px-3 py-2 text-xs text-[#F9FAFB]"
+                  />
+                </div>
+
                 {/* Live Search Snippet Preview */}
                 <div className="rounded-lg border border-white/[0.08] bg-[#090F1C] p-3.5 space-y-1">
                   <p className="text-[10px] font-mono uppercase tracking-wider text-[#6B7280]">
@@ -2137,6 +2159,45 @@ export function AdminNewsManager({
                       form.excerpt ||
                       'Article meta description preview will appear here.'}
                   </p>
+                </div>
+
+                {/* Editorial Quality Checklist */}
+                <div className="rounded-lg border border-white/[0.08] bg-[#090F1C] p-3.5 space-y-2">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-[#06B6D4]">
+                    Editorial Quality Checklist
+                  </p>
+                  <ul className="space-y-1 text-xs text-[#9CA3AF]">
+                    <li className={form.excerpt.trim().length >= 50 ? 'text-[#10B981]' : ''}>
+                      {form.excerpt.trim().length >= 50 ? '✓' : '○'} Clear lead summary (what happened &amp; why it matters)
+                    </li>
+                    <li
+                      className={
+                        form.content.some((b) => b.type === 'heading' || b.type === 'bullet_list')
+                          ? 'text-[#10B981]'
+                          : ''
+                      }
+                    >
+                      {form.content.some((b) => b.type === 'heading' || b.type === 'bullet_list')
+                        ? '✓'
+                        : '○'}{' '}
+                      Structured sections (headings / key takeaways)
+                    </li>
+                    <li className={form.sources.some((s) => s.url.trim()) ? 'text-[#10B981]' : ''}>
+                      {form.sources.some((s) => s.url.trim()) ? '✓' : '○'} Primary verification source cited
+                    </li>
+                    <li
+                      className={
+                        !form.featuredImageUrl.trim() || form.featuredImageAlt.trim().length >= 8
+                          ? 'text-[#10B981]'
+                          : 'text-amber-300'
+                      }
+                    >
+                      {!form.featuredImageUrl.trim() || form.featuredImageAlt.trim().length >= 8
+                        ? '✓'
+                        : '!'}{' '}
+                      Featured image alt text provided
+                    </li>
+                  </ul>
                 </div>
               </section>
             </aside>

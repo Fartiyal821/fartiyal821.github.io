@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, Code2, ShieldCheck } from 'lucide-react';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { SeoHead } from '../components/SeoHead';
 import { useAppContext } from '../context/AppContext';
+import { SITE_ORIGIN } from '../types';
 
 export function AboutPage() {
   const { settings } = useAppContext();
@@ -12,6 +13,7 @@ export function AboutPage() {
       <SeoHead
         title={`About Us – ${settings.siteName}`}
         description="Learn what Short Study is, why the platform was built for coding students and developers, and how we curate programming notes and tech recommendations."
+        canonicalUrl={`${SITE_ORIGIN}/about`}
       />
 
       <div className="mx-auto max-w-4xl px-5 py-10 sm:px-6 sm:py-12">

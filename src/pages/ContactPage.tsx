@@ -4,6 +4,7 @@ import { Breadcrumbs } from '../components/Breadcrumbs';
 import { SeoHead } from '../components/SeoHead';
 import { useAppContext } from '../context/AppContext';
 import { submitContactMessage } from '../services/repository';
+import { SITE_ORIGIN } from '../types';
 
 export function ContactPage() {
   const { settings } = useAppContext();
@@ -68,6 +69,7 @@ export function ContactPage() {
       <SeoHead
         title={`Contact Us – ${settings.siteName}`}
         description="Contact Short Study to request coding notes, report technical corrections, or ask questions about educational resources."
+        canonicalUrl={`${SITE_ORIGIN}/contact`}
       />
 
       <div className="mx-auto max-w-5xl px-5 py-10 sm:px-6 sm:py-12">

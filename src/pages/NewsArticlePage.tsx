@@ -5,7 +5,12 @@ import { Breadcrumbs } from '../components/Breadcrumbs';
 import { SeoHead } from '../components/SeoHead';
 import { NewsArticleRenderer } from '../components/news/NewsArticleRenderer';
 import { fetchPublishedNewsBySlug, fetchRelatedNews } from '../services/repository';
-import { resolvePublicAssetUrl, type NewsArticle } from '../types';
+import {
+  DEFAULT_LOGO_URL,
+  SITE_ORIGIN,
+  toAbsoluteSiteUrl,
+  type NewsArticle
+} from '../types';
 
 export function NewsArticlePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -42,6 +47,16 @@ export function NewsArticlePage() {
     void loadArticle();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
+
+  useEffect(() => {
+    if (!error) return;
+    const handleOnline = () => {
+      void loadArticle();
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error, slug]);
 
   if (loading) {
     return (
@@ -123,14 +138,9 @@ export function NewsArticlePage() {
 
   const seoTitle = article.seo.title || `${article.title} – Short Study News`;
   const seoDesc = article.seo.description || article.excerpt;
-  const canonicalUrl =
-    article.seo.canonicalUrl || `https://fartiyal821.github.io/news/${article.slug}`;
-  const socialImageRaw = article.seo.socialImage || article.featuredImage.url;
-  const socialImageAbs = socialImageRaw
-    ? resolvePublicAssetUrl(socialImageRaw).startsWith('http')
-      ? resolvePublicAssetUrl(socialImageRaw)
-      : `https://fartiyal821.github.io${resolvePublicAssetUrl(socialImageRaw)}`
-    : undefined;
+  const canonicalUrl = article.seo.canonicalUrl || `${SITE_ORIGIN}/news/${article.slug}`;
+  const socialImageRaw = article.seo.socialImage || article.featuredImage.url || DEFAULT_LOGO_URL;
+  const socialImageAbs = toAbsoluteSiteUrl(socialImageRaw);
 
   const publishedIso = article.publishedAt
     ? article.publishedAt.toISOString()
@@ -156,9 +166,16 @@ export function NewsArticlePage() {
     publisher: {
       '@type': 'Organization',
       name: 'Short Study',
-      url: 'https://fartiyal821.github.io/'
+      url: `${SITE_ORIGIN}/`,
+      logo: {
+        '@type': 'ImageObject',
+        url: toAbsoluteSiteUrl(DEFAULT_LOGO_URL)
+      }
     },
-    ...(socialImageAbs ? { image: [socialImageAbs] } : {})
+    image: [socialImageAbs],
+    ...(article.keywords && article.keywords.length > 0
+      ? { keywords: article.keywords.join(', ') }
+      : {})
   };
 
   const breadcrumbJsonLd: Record<string, unknown> = {
@@ -169,13 +186,13 @@ export function NewsArticlePage() {
         '@type': 'ListItem',
         position: 1,
         name: 'Home',
-        item: 'https://fartiyal821.github.io/'
+        item: `${SITE_ORIGIN}/`
       },
       {
         '@type': 'ListItem',
         position: 2,
         name: 'Short Study News',
-        item: 'https://fartiyal821.github.io/news'
+        item: `${SITE_ORIGIN}/news`
       },
       {
         '@type': 'ListItem',
@@ -192,7 +209,7 @@ export function NewsArticlePage() {
         title={seoTitle}
         description={seoDesc}
         ogType="article"
-        ogImage={socialImageRaw || undefined}
+        ogImage={socialImageRaw}
         canonicalUrl={canonicalUrl}
         publishedTime={publishedIso}
         modifiedTime={modifiedIso}

@@ -1,7 +1,12 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
-import { DEFAULT_LOGO_URL, resolvePublicAssetUrl } from '../types';
+import {
+  DEFAULT_LOGO_URL,
+  SITE_ORIGIN,
+  resolvePublicAssetUrl,
+  toAbsoluteSiteUrl
+} from '../types';
 
 interface SeoHeadProps {
   title: string;
@@ -64,11 +69,10 @@ export function SeoHead({
 
   useEffect(() => {
     document.title = title;
-    const canonicalUrl = canonicalOverride || `${window.location.origin}${location.pathname}`;
-    const resolvedOgImage = ogImage ? resolvePublicAssetUrl(ogImage) : logoHref;
-    const absoluteImageUrl = resolvedOgImage.startsWith('http')
-      ? resolvedOgImage
-      : `${window.location.origin}${resolvedOgImage.startsWith('/') ? '' : '/'}${resolvedOgImage}`;
+    const cleanPath = location.pathname === '/' ? '/' : location.pathname.replace(/\/+$/, '');
+    const canonicalUrl = canonicalOverride || `${SITE_ORIGIN}${cleanPath}`;
+    const rawSocialImage = ogImage || settings.logoUrl || DEFAULT_LOGO_URL;
+    const absoluteImageUrl = toAbsoluteSiteUrl(rawSocialImage);
 
     upsertLink('icon', logoHref, 'image/png');
     upsertLink('shortcut icon', logoHref, 'image/png');
@@ -76,6 +80,7 @@ export function SeoHead({
 
     upsertMeta('name', 'description', description);
     upsertMeta('property', 'og:type', ogType);
+    upsertMeta('property', 'og:site_name', settings.siteName || 'Short Study');
     upsertMeta('property', 'og:title', title);
     upsertMeta('property', 'og:description', description);
     upsertMeta('property', 'og:url', canonicalUrl);
@@ -143,7 +148,9 @@ export function SeoHead({
     section,
     location.pathname,
     structuredData,
-    logoHref
+    logoHref,
+    settings.siteName,
+    settings.logoUrl
   ]);
 
   return null;

@@ -3,23 +3,26 @@ import { Link } from 'react-router-dom';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { SeoHead } from '../components/SeoHead';
 import { useAppContext } from '../context/AppContext';
+import { SITE_ORIGIN } from '../types';
 
 function PolicyShell({
   title,
   seoTitle,
   description,
   breadcrumbLabel,
+  canonicalPath,
   children
 }: {
   title: string;
   seoTitle: string;
   description: string;
   breadcrumbLabel: string;
+  canonicalPath: string;
   children: React.ReactNode;
 }) {
   return (
     <>
-      <SeoHead title={seoTitle} description={description} />
+      <SeoHead title={seoTitle} description={description} canonicalUrl={`${SITE_ORIGIN}${canonicalPath}`} />
       <article className="mx-auto max-w-4xl px-5 py-10 sm:px-6 sm:py-12">
         <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: breadcrumbLabel }]} />
         <header className="border-b border-white/[0.08] pb-6 mb-7 sm:mb-8">
@@ -45,6 +48,7 @@ export function PrivacyPolicyPage() {
       seoTitle={`Privacy Policy – ${settings.siteName}`}
       description="Privacy Policy explaining how Short Study handles visitor information, cookies, third-party services, Google advertising disclosures, and user privacy rights."
       breadcrumbLabel="Privacy Policy"
+      canonicalPath="/privacy-policy"
     >
       <section className="space-y-3">
         <h2 className="font-display text-xl font-bold text-[#F9FAFB]">1. Overview</h2>
@@ -205,6 +209,7 @@ export function TermsPage() {
       seoTitle={`Terms and Conditions – ${settings.siteName}`}
       description="Terms and Conditions governing educational use of Short Study programming notes, PDFs, and outbound product links."
       breadcrumbLabel="Terms and Conditions"
+      canonicalPath="/terms-and-conditions"
     >
       <section className="space-y-3">
         <h2 className="font-display text-xl font-bold text-[#F9FAFB]">1. Acceptance of Terms</h2>
@@ -270,6 +275,7 @@ export function DisclaimerPage() {
       seoTitle={`Disclaimer – ${settings.siteName}`}
       description="Educational and technical disclaimer for Short Study coding notes, syntax examples, and product information."
       breadcrumbLabel="Disclaimer"
+      canonicalPath="/disclaimer"
     >
       <section className="space-y-3">
         <h2 className="font-display text-xl font-bold text-[#F9FAFB]">
@@ -317,6 +323,7 @@ export function AffiliateDisclosurePage() {
       seoTitle={`Affiliate Disclosure – ${settings.siteName}`}
       description="Transparent disclosure of affiliate relationships and product recommendation standards on Short Study."
       breadcrumbLabel="Affiliate Disclosure"
+      canonicalPath="/affiliate-disclosure"
     >
       <section className="space-y-3">
         <h2 className="font-display text-xl font-bold text-[#F9FAFB]">
@@ -366,6 +373,7 @@ export function CookiePolicyPage() {
       seoTitle={`Cookie Policy – ${settings.siteName}`}
       description="Details on how Short Study uses essential storage, optional analytics, and advertising cookies."
       breadcrumbLabel="Cookie Policy"
+      canonicalPath="/cookie-policy"
     >
       <section className="space-y-3">
         <h2 className="font-display text-xl font-bold text-[#F9FAFB]">1. What Cookies Are</h2>

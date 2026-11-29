@@ -1,21 +1,19 @@
 # Security Policy
 
-## Supported Versions
+## Scope
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+This repository hosts **Short Study** (`https://fartiyal821.github.io/`), a React/Vite static web platform backed by Google Cloud Firestore and Firebase Authentication (Google Sign-In).
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+## Security Controls
+
+- All administrative mutations are enforced server-side in `firestore.rules` (strict identity checks, `email_verified` verification, document ID hardening, schema allowlists, and HTTPS URL validation).
+- Unpublished drafts and scheduled articles are blocked from public Firestore `get` and `list` access.
+- Public news articles use structured React block rendering with zero raw HTML or arbitrary third-party `<iframe>` injection.
 
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
+If you discover a security issue (such as an access-control flaw, XSS vector, or unintended data exposure):
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+- Please report it privately by emailing **gauravfartiyal751@gmail.com** with a clear reproduction description.
+- Do not publicly disclose exploitable details until a fix has been deployed.
+- You can expect an acknowledgment within 72 hours and updates as the issue is investigated and resolved.

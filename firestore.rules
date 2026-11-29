@@ -242,6 +242,51 @@ service cloud.firestore {
         (seo.socialImage == '' || isValidFileUrl(seo.socialImage));
     }
 
+    function isValidNewsBlockType(blockType) {
+      return blockType in [
+        'paragraph',
+        'heading',
+        'subheading',
+        'bullet_list',
+        'numbered_list',
+        'quote',
+        'code',
+        'callout',
+        'table',
+        'image',
+        'video'
+      ];
+    }
+
+    function isValidNewsBlock(blk) {
+      return blk is map &&
+        blk.id is string && blk.id.size() >= 1 && blk.id.size() <= 64 &&
+        blk.type is string && isValidNewsBlockType(blk.type) &&
+        (!('url' in blk) || blk.url == '' || isValidFileUrl(blk.url)) &&
+        (!('sourceUrl' in blk) || blk.sourceUrl == '' || isValidExternalUrl(blk.sourceUrl));
+    }
+
+    function isValidNewsGalleryImage(img) {
+      return img is map &&
+        isValidFileUrl(img.url) &&
+        (!('sourceUrl' in img) || img.sourceUrl == '' || isValidExternalUrl(img.sourceUrl));
+    }
+
+    function isValidNewsVideoItem(vid) {
+      return vid is map &&
+        vid.embedUrl is string &&
+        vid.embedUrl.size() <= 1000 &&
+        vid.embedUrl.matches('^https://(www\\.youtube-nocookie\\.com/embed/[a-zA-Z0-9_\\-]{6,32}|player\\.vimeo\\.com/video/[0-9]{4,15})$') &&
+        (!('url' in vid) || isValidExternalUrl(vid.url)) &&
+        (!('sourceUrl' in vid) || vid.sourceUrl == '' || isValidExternalUrl(vid.sourceUrl));
+    }
+
+    function isValidNewsSourceItem(src) {
+      return src is map &&
+        src.name is string && src.name.size() >= 1 && src.name.size() <= 140 &&
+        isValidExternalUrl(src.url);
+    }
+
     function isValidNewsArticle(data) {
       return data.keys().hasAll([
           'title', 'slug', 'subtitle', 'category', 'excerpt', 'content',
@@ -253,7 +298,7 @@ service cloud.firestore {
           'title', 'slug', 'subtitle', 'category', 'excerpt', 'content',
           'featuredImage', 'images', 'videos', 'sources', 'author', 'status',
           'isFeatured', 'readingTimeMinutes', 'publishedAt', 'scheduledAt',
-          'createdAt', 'updatedAt', 'authorUid', 'seo'
+          'createdAt', 'updatedAt', 'authorUid', 'seo', 'keywords', 'searchTokens'
         ]) &&
         data.title is string && data.title.size() >= 3 && data.title.size() <= 180 &&
         data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 180 &&
@@ -262,20 +307,27 @@ service cloud.firestore {
         data.category is string && data.category.size() <= 64 && isValidNewsCategory(data.category) &&
         data.excerpt is string && data.excerpt.size() >= 10 && data.excerpt.size() <= 500 &&
         data.content is list && data.content.size() <= 80 &&
-        (data.content.size() == 0 || (data.content[0] is map && data.content[0].type is string && data.content[0].type.size() <= 32)) &&
+        (data.content.size() == 0 || isValidNewsBlock(data.content[0])) &&
         isValidNewsFeaturedImage(data.featuredImage) &&
         data.images is list && data.images.size() <= 20 &&
-        (data.images.size() == 0 || (data.images[0] is map && data.images[0].url is string && data.images[0].url.size() <= 600)) &&
+        (data.images.size() == 0 || isValidNewsGalleryImage(data.images[0])) &&
         data.videos is list && data.videos.size() <= 10 &&
-        (data.videos.size() == 0 || (data.videos[0] is map && data.videos[0].embedUrl is string && data.videos[0].embedUrl.size() <= 1000 && data.videos[0].embedUrl.matches('^https://.*'))) &&
+        (data.videos.size() == 0 || isValidNewsVideoItem(data.videos[0])) &&
         data.sources is list && data.sources.size() <= 20 &&
-        (data.sources.size() == 0 || (data.sources[0] is map && data.sources[0].url is string && data.sources[0].url.size() <= 1000)) &&
+        (data.sources.size() == 0 || isValidNewsSourceItem(data.sources[0])) &&
         data.author is string && data.author.size() >= 1 && data.author.size() <= 120 &&
         data.status in ['draft', 'published', 'scheduled'] &&
         data.isFeatured is bool &&
-        data.readingTimeMinutes is number && data.readingTimeMinutes >= 1 && data.readingTimeMinutes <= 120 &&
+        data.readingTimeMinutes is int && data.readingTimeMinutes >= 1 && data.readingTimeMinutes <= 120 &&
         (data.publishedAt == null || data.publishedAt is timestamp) &&
         (data.scheduledAt == null || data.scheduledAt is timestamp) &&
+        ((data.status == 'published' && data.publishedAt is timestamp && data.scheduledAt == null) ||
+         (data.status == 'scheduled' && data.scheduledAt is timestamp && data.publishedAt == null) ||
+         (data.status == 'draft' && data.scheduledAt == null)) &&
+        (!('keywords' in data) || (data.keywords is list && data.keywords.size() <= 15 &&
+          (data.keywords.size() == 0 || (data.keywords[0] is string && data.keywords[0].size() <= 60)))) &&
+        (!('searchTokens' in data) || (data.searchTokens is list && data.searchTokens.size() <= 50 &&
+          (data.searchTokens.size() == 0 || (data.searchTokens[0] is string && data.searchTokens[0].size() <= 40)))) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp &&
         data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
@@ -414,7 +466,7 @@ service cloud.firestore {
           'title', 'slug', 'subtitle', 'category', 'excerpt', 'content',
           'featuredImage', 'images', 'videos', 'sources', 'author', 'status',
           'isFeatured', 'readingTimeMinutes', 'publishedAt', 'scheduledAt',
-          'updatedAt', 'seo'
+          'updatedAt', 'seo', 'keywords', 'searchTokens'
         ]);
       allow delete: if isValidId(articleId) && isAdmin();
     }

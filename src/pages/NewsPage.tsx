@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
-import { Newspaper, RefreshCw, Search } from 'lucide-react';
+import { Loader2, Newspaper, RefreshCw, Search, X } from 'lucide-react';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { SeoHead } from '../components/SeoHead';
 import { NewsCard } from '../components/news/NewsCard';
 import {
   fetchFeaturedNews,
   fetchPublishedNewsCategories,
-  fetchPublishedNewsPage
+  fetchPublishedNewsPage,
+  searchPublishedNews
 } from '../services/repository';
-import { NEWS_CATEGORIES, type NewsArticle, type NewsCategory } from '../types';
+import { NEWS_CATEGORIES, SITE_ORIGIN, type NewsArticle, type NewsCategory } from '../types';
 
 const PAGE_SIZE = 9;
 
@@ -33,6 +34,9 @@ export function NewsPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<NewsArticle[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
 
   useEffect(() => {
     const paramCat = searchParams.get('category') || 'All';
@@ -65,6 +69,69 @@ export function NewsPage() {
   useEffect(() => {
     void loadInitialNews();
   }, [loadInitialNews]);
+
+  useEffect(() => {
+    if (!error) return;
+    const handleOnline = () => {
+      void loadInitialNews();
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [error, loadInitialNews]);
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      setSearchResults(null);
+      setSearching(false);
+      setSearchError('');
+      return;
+    }
+
+    let cancelled = false;
+    setSearching(true);
+    setSearchError('');
+
+    const timer = setTimeout(() => {
+      void searchPublishedNews({
+        queryText: trimmed,
+        category: selectedCategory
+      })
+        .then((matched) => {
+          if (!cancelled) {
+            setSearchResults(matched);
+            setSearching(false);
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            const q = trimmed.toLowerCase();
+            // Graceful local fallback over already fetched items if network drops mid-search
+            const fallback = articles.filter(
+              (a) =>
+                a.status === 'published' &&
+                (a.title.toLowerCase().includes(q) ||
+                  a.subtitle.toLowerCase().includes(q) ||
+                  a.excerpt.toLowerCase().includes(q) ||
+                  a.category.toLowerCase().includes(q) ||
+                  a.author.toLowerCase().includes(q))
+            );
+            setSearchResults(fallback);
+            setSearchError(
+              err instanceof Error
+                ? `${err.message} Showing matches from currently loaded articles.`
+                : 'Search fallback active.'
+            );
+            setSearching(false);
+          }
+        });
+    }, 260);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, selectedCategory, articles]);
 
   const handleLoadMore = async () => {
     if (!hasMore || loadingMore) return;
@@ -99,28 +166,18 @@ export function NewsPage() {
     setSearchParams(searchParams, { replace: true });
   };
 
-  const filteredArticles = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return articles;
-    return articles.filter(
-      (a) =>
-        a.title.toLowerCase().includes(q) ||
-        a.subtitle.toLowerCase().includes(q) ||
-        a.excerpt.toLowerCase().includes(q) ||
-        a.category.toLowerCase().includes(q) ||
-        a.author.toLowerCase().includes(q)
-    );
-  }, [articles, searchQuery]);
+  const isSearchActive = Boolean(searchQuery.trim());
+  const displayedArticles = isSearchActive ? searchResults ?? [] : articles;
 
   const showFeaturedSection =
-    selectedCategory === 'All' && !searchQuery.trim() && featuredArticles.length > 0;
+    selectedCategory === 'All' && !isSearchActive && featuredArticles.length > 0;
 
   return (
     <>
       <SeoHead
         title="Short Study News – Technology, AI & Programming Updates"
         description="Read curated technology news, developer tooling updates, programming language releases, and computer science developments on Short Study News."
-        canonicalUrl="https://fartiyal821.github.io/news"
+        canonicalUrl={`${SITE_ORIGIN}/news`}
         structuredData={[
           {
             '@context': 'https://schema.org',
@@ -128,7 +185,7 @@ export function NewsPage() {
             name: 'Short Study News',
             description:
               'Technology, artificial intelligence, programming, and developer tools journalism and analysis on Short Study.',
-            url: 'https://fartiyal821.github.io/news'
+            url: `${SITE_ORIGIN}/news`
           },
           {
             '@context': 'https://schema.org',
@@ -138,13 +195,13 @@ export function NewsPage() {
                 '@type': 'ListItem',
                 position: 1,
                 name: 'Home',
-                item: 'https://fartiyal821.github.io/'
+                item: `${SITE_ORIGIN}/`
               },
               {
                 '@type': 'ListItem',
                 position: 2,
                 name: 'Short Study News',
-                item: 'https://fartiyal821.github.io/news'
+                item: `${SITE_ORIGIN}/news`
               }
             ]
           }
@@ -169,8 +226,20 @@ export function NewsPage() {
             </p>
           </div>
           <div className="text-sm text-[#9CA3AF] tabular-nums shrink-0">
-            <span className="font-mono font-semibold text-[#F9FAFB]">{filteredArticles.length}</span>{' '}
-            {filteredArticles.length === 1 ? 'published article' : 'published articles'}
+            {searching ? (
+              <span className="inline-flex items-center gap-1.5 text-xs text-[#06B6D4]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Searching archive...</span>
+              </span>
+            ) : (
+              <>
+                <span className="font-mono font-semibold text-[#F9FAFB]">
+                  {displayedArticles.length}
+                </span>{' '}
+                {displayedArticles.length === 1 ? 'published article' : 'published articles'}
+                {isSearchActive ? ' matched' : ''}
+              </>
+            )}
           </div>
         </header>
 
@@ -182,11 +251,27 @@ export function NewsPage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search news by headline, topic, or author..."
+              placeholder="Search all published news by topic, keyword, or author..."
               aria-label="Search Short Study News"
-              className="w-full rounded-lg border border-white/10 bg-[#090F1C] py-2.5 pl-10 pr-4 text-sm text-[#F9FAFB] placeholder-[#6B7280] focus:border-[#6366F1] focus:outline-none"
+              className="w-full rounded-lg border border-white/10 bg-[#090F1C] py-2.5 pl-10 pr-10 text-sm text-[#F9FAFB] placeholder-[#6B7280] focus:border-[#6366F1] focus:outline-none"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear news search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[#9CA3AF] hover:bg-white/10 hover:text-white transition-colors"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
+
+          {searchError && (
+            <p className="text-xs text-amber-300" role="status">
+              {searchError}
+            </p>
+          )}
 
           {availableCategories.length > 0 && (
             <div
@@ -243,7 +328,7 @@ export function NewsPage() {
               <span>Retry</span>
             </button>
           </div>
-        ) : loading ? (
+        ) : loading || (isSearchActive && searching && searchResults === null) ? (
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <div
@@ -271,25 +356,31 @@ export function NewsPage() {
               </section>
             )}
 
-            {/* Latest News Grid */}
+            {/* Latest / Search Results Grid */}
             <section aria-label="Latest news articles" className="space-y-5">
-              {showFeaturedSection && (
-                <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+              {(showFeaturedSection || isSearchActive) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
                   <h2 className="font-display text-lg font-bold text-[#F9FAFB]">
-                    Latest Stories
+                    {isSearchActive ? `Search Results for "${searchQuery.trim()}"` : 'Latest Stories'}
                   </h2>
+                  {isSearchActive && (
+                    <span className="font-mono text-xs text-[#9CA3AF] tabular-nums">
+                      {displayedArticles.length}{' '}
+                      {displayedArticles.length === 1 ? 'result' : 'results'} across published news
+                    </span>
+                  )}
                 </div>
               )}
 
-              {filteredArticles.length > 0 ? (
+              {displayedArticles.length > 0 ? (
                 <>
                   <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                    {filteredArticles.map((article) => (
+                    {displayedArticles.map((article) => (
                       <NewsCard key={article.id} article={article} />
                     ))}
                   </div>
 
-                  {hasMore && !searchQuery.trim() && (
+                  {hasMore && !isSearchActive && (
                     <div className="flex justify-center pt-4">
                       <button
                         type="button"
@@ -306,12 +397,12 @@ export function NewsPage() {
                 <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-12 text-center space-y-3">
                   <Newspaper className="mx-auto h-10 w-10 text-indigo-400" />
                   <h2 className="font-display text-lg font-semibold text-[#F9FAFB]">
-                    {articles.length === 0
+                    {articles.length === 0 && !isSearchActive
                       ? 'No published news articles yet'
-                      : 'No articles match your search'}
+                      : 'No published articles match your search'}
                   </h2>
                   <p className="text-sm text-[#9CA3AF] max-w-md mx-auto leading-relaxed">
-                    {articles.length === 0
+                    {articles.length === 0 && !isSearchActive
                       ? 'Technology and programming news published through the Admin Panel will appear here.'
                       : 'Try clearing your search keywords or switching back to All categories.'}
                   </p>

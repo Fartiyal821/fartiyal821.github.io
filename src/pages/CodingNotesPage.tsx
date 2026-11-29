@@ -6,7 +6,7 @@ import { PdfNoteCard } from '../components/PdfNoteCard';
 import { SeoHead } from '../components/SeoHead';
 import { CURRICULUM_MODULES } from '../data/curriculumContent';
 import { subscribePublishedNotes } from '../services/repository';
-import { CODING_CATEGORIES, type CodingNote } from '../types';
+import { CODING_CATEGORIES, SITE_ORIGIN, type CodingNote } from '../types';
 
 type SortOption = 'newest' | 'updated' | 'title';
 
@@ -74,6 +74,7 @@ export function CodingNotesPage() {
       <SeoHead
         title="Coding Notes & Printable Programming PDFs – Short Study"
         description="Search and download original programming PDF notes across Python, C, C++, JavaScript, HTML, CSS, SQL, DSA, and Computer Science fundamentals."
+        canonicalUrl={`${SITE_ORIGIN}/coding-notes`}
       />
 
       <div className="mx-auto max-w-6xl px-5 py-10 sm:px-6 sm:py-12">

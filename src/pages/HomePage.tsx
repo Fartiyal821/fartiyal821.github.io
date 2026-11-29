@@ -12,6 +12,7 @@ import { HeroCodeExplorer } from '../components/HeroCodeExplorer';
 import { SeoHead } from '../components/SeoHead';
 import { useAppContext } from '../context/AppContext';
 import { CURRICULUM_MODULES } from '../data/curriculumContent';
+import { SITE_ORIGIN } from '../types';
 
 const LANGUAGE_TRACKS = [
   { name: 'Python', summary: 'Variables, functions, data structures, OOP, and file handling.' },
@@ -58,15 +59,17 @@ export function HomePage() {
       <SeoHead
         title={settings.seoTitle}
         description={settings.seoDescription}
+        canonicalUrl={`${SITE_ORIGIN}/`}
         structuredData={{
           '@context': 'https://schema.org',
           '@type': 'WebSite',
           name: settings.siteName,
           description: settings.siteDescription,
-          url: window.location.origin,
+          url: `${SITE_ORIGIN}/`,
           publisher: {
             '@type': 'Organization',
             name: settings.siteName,
+            url: `${SITE_ORIGIN}/`,
             email: settings.contactEmail,
             sameAs: [settings.instagramUrl]
           }
@@ -101,10 +104,10 @@ export function HomePage() {
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
-                  to="/affiliate-products"
+                  to="/news"
                   className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg border border-white/15 bg-[#090F1C] px-5 py-3 text-sm font-semibold text-[#F9FAFB] transition-colors hover:border-white/30 hover:bg-[#111827] whitespace-nowrap"
                 >
-                  <span>Explore Tech Products</span>
+                  <span>Read Tech News</span>
                 </Link>
               </div>
             </div>

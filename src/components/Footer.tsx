@@ -18,6 +18,8 @@ export function Footer() {
               <img
                 src={logoSrc}
                 alt={settings.siteName}
+                width={28}
+                height={28}
                 referrerPolicy="no-referrer"
                 className="h-7 w-7 rounded-lg object-cover ring-1 ring-white/15"
               />

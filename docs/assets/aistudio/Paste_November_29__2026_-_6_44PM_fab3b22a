@@ -1,0 +1,1058 @@
+# SHORT STUDY — FINAL SEO, NEWS, FIREBASE SECURITY & PERFORMANCE UPGRADE
+
+## ROLE
+
+Act as a Senior Full-Stack Engineer, React/TypeScript Architect, Firebase Security Specialist, Technical SEO Engineer, Performance Engineer and Google AdSense Compliance Reviewer.
+
+Your task is to audit and improve the existing Short Study website.
+
+Repository:
+https://github.com/Fartiyal821/fartiyal821.github.io
+
+Production website:
+https://fartiyal821.github.io/
+
+Repository owner:
+Fartiyal821
+
+Primary branch:
+main
+
+The website already has a News module, Firebase integration, Admin Panel, SEO components, educational content, and a GitHub Pages deployment setup.
+
+This is an improvement task, NOT a complete website rebuild.
+
+Your goal is to fix the remaining technical problems, improve the existing implementation, and make the website as technically SEO-ready, secure, fast, accessible, and AdSense-compliant as reasonably possible.
+
+---
+
+# PHASE 1 — COMPLETE REPOSITORY INSPECTION
+
+Before making any changes, inspect the latest repository state.
+
+Do not rely on an old audit or assumed file contents.
+
+Inspect at least:
+
+- package.json
+- vite.config.ts
+- index.html
+- src/App.tsx
+- src/components/SeoHead.tsx
+- src/pages/NewsPage.tsx
+- src/pages/NewsArticlePage.tsx
+- src/components/news/NewsArticleRenderer.tsx
+- src/components/news/NewsCard.tsx
+- src/components/admin/AdminNewsManager.tsx
+- src/services/repository.ts
+- src/data/curriculumContent.ts
+- src/types/
+- firestore.rules
+- firebase.json, if present
+- public/sitemap.xml
+- public/robots.txt
+- docs/index.html
+- docs/404.html
+- .github/workflows/deploy.yml
+
+Also inspect all relevant files imported by these components.
+
+### Important instructions
+
+1. Verify whether the previous audit findings are still valid.
+2. Identify problems that have already been fixed.
+3. Do not repeat unnecessary work.
+4. Do not overwrite functioning code.
+5. Identify dependencies before modifying shared components.
+6. Keep a list of all proposed changes.
+7. Report critical security issues before making risky changes.
+
+Before development, produce a concise audit report with:
+
+- Confirmed problems.
+- Potential problems requiring testing.
+- Already working features.
+- Exact files requiring changes.
+- Proposed implementation plan.
+
+Then proceed with implementation.
+
+---
+
+# PHASE 2 — FIX INDIVIDUAL NEWS ARTICLE SEO
+
+## Problem
+
+The News module uses dynamic React rendering.
+
+Individual article pages currently depend on JavaScript to update their metadata.
+
+This may create problems for crawlers, social media previews, and search engines that do not reliably execute the application JavaScript.
+
+## Required solution
+
+Implement a reliable SEO strategy for individual published news articles.
+
+Example article URL:
+
+https://fartiyal821.github.io/news/example-technology-news
+
+Every published article should have:
+
+- Unique HTML title.
+- Unique meta description.
+- Canonical URL.
+- Open Graph title.
+- Open Graph description.
+- Open Graph image.
+- Twitter card metadata.
+- Correct article publication date.
+- Correct modification date.
+- Article structured data.
+- Breadcrumb structured data.
+- Appropriate language metadata.
+
+### Static generation / prerendering
+
+Evaluate the current Vite and React architecture.
+
+Implement the most compatible approach for generating crawlable HTML for:
+
+1. Homepage.
+2. News listing page.
+3. Every published news article.
+4. Coding Notes page.
+5. Important educational guide pages.
+6. About page.
+7. Contact page.
+8. Privacy Policy.
+9. Terms and Conditions.
+10. Disclaimer.
+11. Affiliate Disclosure.
+12. Cookie Policy.
+
+For individual news articles:
+
+- Read published article data from Firestore during an approved build process or another compatible content-generation process.
+- Generate an HTML file for each published article.
+- Include the correct article-specific metadata in the HTML head.
+- Include meaningful article content in the generated HTML.
+- Ensure generated article HTML matches the actual published article.
+- Do not generate pages for drafts.
+- Do not generate pages for deleted articles.
+- Do not expose private Firebase data during the build.
+- Handle Firestore unavailability gracefully.
+- Do not publish incomplete or outdated article content silently.
+
+### Critical architecture restriction
+
+The existing website must remain compatible with GitHub Pages.
+
+Do not introduce a custom backend.
+
+Do not expose Firebase Admin SDK credentials, service-account JSON, private API keys, or privileged credentials in frontend code, generated HTML, build logs, or GitHub artifacts.
+
+If secure automated Firestore access during the build requires privileged credentials that are not currently available, do not invent or expose them.
+
+Instead:
+
+- Implement a secure compatible alternative.
+- Explain what configuration is needed.
+- Keep the existing application functional.
+- Clearly report any remaining limitation.
+
+### Fallback support
+
+Ensure the React application still works if a generated page is unavailable.
+
+Direct navigation and browser refresh must work on article URLs.
+
+Do not create duplicate or conflicting canonical URLs.
+
+---
+
+# PHASE 3 — DYNAMIC NEWS SITEMAP
+
+## Current problem
+
+The sitemap currently includes the News listing route, but may not include all published individual news articles.
+
+## Required solution
+
+Implement dynamic sitemap generation.
+
+Expected sitemap:
+
+https://fartiyal821.github.io/sitemap.xml
+
+Include:
+
+- Homepage.
+- News listing page.
+- All published news article URLs.
+- Coding Notes page.
+- Published educational guides.
+- Affiliate Products page, if it contains useful indexable content.
+- About page.
+- Contact page.
+- Privacy Policy.
+- Terms and Conditions.
+- Disclaimer.
+- Affiliate Disclosure.
+- Cookie Policy.
+
+### News sitemap rules
+
+For each published article, include:
+
+- Absolute canonical URL.
+- Last modification date when available.
+- Valid URL encoding.
+
+Do not include:
+
+- Draft articles.
+- Scheduled but unpublished articles.
+- Deleted articles.
+- Admin routes.
+- Login pages.
+- Duplicate URLs.
+- Broken URLs.
+- Empty placeholder pages.
+
+If the website qualifies for a separate Google News sitemap in the future, evaluate the requirements first. Do not create fake News sitemap entries.
+
+### Build requirements
+
+Generate the sitemap using a deterministic and testable process.
+
+If Firestore cannot be accessed securely during a build, do not silently generate an incomplete sitemap and call it successful.
+
+Clearly distinguish between:
+- Successful complete sitemap generation.
+- Partial generation.
+- Failed generation.
+
+Ensure the existing sitemap URL remains valid.
+
+---
+
+# PHASE 4 — FIRESTORE SECURITY AND ADMIN AUTHORIZATION
+
+This phase is extremely important.
+
+Inspect the existing Firestore Security Rules and authentication architecture.
+
+Do not assume that checking a hidden frontend Admin route provides security.
+
+## Problem to investigate
+
+The Admin News Manager uses a subscription to fetch all news documents, including drafts and scheduled articles.
+
+Check whether every authorized administrator is actually allowed to list these documents under the existing Firestore rules.
+
+## Required implementation
+
+Create or improve secure authorization without breaking existing functionality.
+
+Requirements:
+
+1. Public visitors can read published news only.
+2. Public visitors cannot read drafts.
+3. Public visitors cannot read unpublished scheduled articles.
+4. Public visitors cannot create news.
+5. Public visitors cannot update news.
+6. Public visitors cannot delete news.
+7. Authorized admins can read all news.
+8. Authorized admins can create news.
+9. Authorized admins can edit news.
+10. Authorized admins can publish or unpublish news.
+11. Authorized admins can delete news.
+12. Unauthorized authenticated users cannot access admin operations.
+
+Use the existing trusted admin authorization system.
+
+If the project currently uses custom claims or an existing owner UID mechanism, preserve and audit it.
+
+Do not replace secure authorization with an arbitrary client-side boolean.
+
+### Firestore rule validation
+
+Validate incoming news documents.
+
+Check:
+
+- Title length.
+- Slug format.
+- Allowed categories.
+- Allowed status values.
+- Field types.
+- Image URL format.
+- Source URL format.
+- Video provider allowlist.
+- Content block structure.
+- Maximum document size.
+- Valid publication timestamps.
+
+Avoid allowing arbitrary extra fields where they could create security problems.
+
+Do not weaken security rules to make the frontend work.
+
+### Test cases
+
+Test both authorized and unauthorized users.
+
+Verify:
+
+- Public read of published news succeeds.
+- Public read of draft news fails.
+- Public write fails.
+- Unauthorized update fails.
+- Unauthorized deletion fails.
+- Authorized admin operations succeed.
+
+If an admin permission test cannot be executed because credentials are unavailable, clearly state that it was not verified.
+
+---
+
+# PHASE 5 — FIX NEWS SEARCH
+
+## Current problem
+
+The current News search may filter only the articles already loaded in the browser.
+
+This means articles on later pages may not appear in search results.
+
+## Required improvement
+
+Implement a reliable search system.
+
+Search should support:
+
+- News title.
+- Article excerpt.
+- Category.
+- Relevant keywords, if stored.
+
+Search results should cover the entire published news collection, not merely the currently visible nine articles.
+
+### Architecture options
+
+First evaluate the existing Firestore setup.
+
+If appropriate, implement one of these:
+
+1. Firestore-supported prefix search with normalized search fields.
+2. A lightweight external search index.
+3. Another suitable search architecture compatible with the current application.
+
+Do not pretend Firestore supports unrestricted full-text search natively.
+
+### Search UI
+
+- Search input.
+- Clear search button.
+- Loading indicator.
+- No-results message.
+- Search result count.
+- Mobile-friendly layout.
+- Accessible labels.
+- Debounced requests where appropriate.
+
+Search must never expose draft articles.
+
+Do not download the entire database for every search request.
+
+Do not introduce a paid third-party search service without documenting the cost and obtaining authorization.
+
+---
+
+# PHASE 6 — SCHEDULED NEWS PUBLISHING
+
+Inspect the existing Admin News Manager.
+
+Determine whether scheduled publishing is currently automatic or merely stores a scheduled date.
+
+Do not misrepresent a saved scheduled date as a working automatic scheduler.
+
+## Requirements
+
+Support:
+
+- Draft.
+- Published.
+- Scheduled.
+
+Use Asia/Kolkata timezone for admin display.
+
+Prevent a scheduled article from appearing publicly before its publication status is legitimately changed.
+
+### No custom backend restriction
+
+The website currently does not use a custom backend.
+
+Do not introduce one.
+
+Do not claim that a frontend timer guarantees automatic publication.
+
+If true automatic scheduling requires Cloud Functions, Cloud Scheduler, or another trusted service:
+
+- Keep it optional.
+- Explain the requirements.
+- Explain any costs.
+- Do not activate paid services without authorization.
+
+Manual publishing must remain fully functional.
+
+---
+
+# PHASE 7 — NEWS CONTENT AND ARTICLE QUALITY
+
+Improve the News module without inventing news.
+
+Review the article renderer and Admin News Manager.
+
+Every article should support:
+
+- Main title.
+- Subtitle.
+- Category.
+- Publication date.
+- Publication time.
+- Updated date.
+- Main image.
+- Multiple additional images.
+- Image captions.
+- Image credits.
+- Video embeds.
+- Video descriptions.
+- Original source links.
+- Additional references.
+- Author attribution.
+- SEO title.
+- SEO description.
+- Social sharing image.
+
+### Content rendering
+
+Ensure that:
+
+- Titles have correct heading hierarchy.
+- Content paragraphs are readable.
+- Images maintain their aspect ratio.
+- Video embeds are responsive.
+- Missing optional fields do not break the article.
+- Source links open safely.
+- Empty sections are hidden.
+- Mobile article layout is excellent.
+- Long articles remain readable.
+
+### Security
+
+Never render arbitrary untrusted HTML from Firestore.
+
+Use structured content blocks and validate them.
+
+Allow only approved video embed providers and HTTPS URLs.
+
+Do not permit arbitrary iframe injection.
+
+### Editorial quality
+
+Encourage useful original news summaries.
+
+Each article should explain:
+
+- What happened?
+- Why does it matter?
+- Who is affected?
+- What is the technical background?
+- What should developers or students understand?
+- Where can readers verify the information?
+
+Do not copy entire articles from other publishers.
+
+Do not fabricate image credits or source links.
+
+Do not automatically publish unverified AI-generated news.
+
+---
+
+# PHASE 8 — IMPROVE EDUCATIONAL CONTENT
+
+Review:
+
+src/data/curriculumContent.ts
+
+Inspect every existing learning guide and topic.
+
+Improve content quality without using filler.
+
+Every educational topic should contain useful learning material.
+
+Where appropriate, include:
+
+1. Introduction.
+2. Clear explanation.
+3. Syntax.
+4. Example code.
+5. Expected output.
+6. Line-by-line explanation.
+7. Common mistakes.
+8. Practical use cases.
+9. Exercises.
+10. Frequently asked questions.
+11. Useful internal links.
+12. References when relevant.
+
+### Content rules
+
+- Do not create fake authors.
+- Do not create fake reviews.
+- Do not create fake statistics.
+- Do not create empty articles to increase page count.
+- Do not repeat the same paragraph across multiple pages.
+- Do not generate irrelevant keywords.
+- Do not use artificial word-count inflation.
+
+Focus on genuine usefulness for programming and technology students.
+
+Preserve the existing educational topics and expand them where meaningful.
+
+---
+
+# PHASE 9 — TECHNICAL SEO
+
+Audit and improve the existing SEO implementation.
+
+Inspect SeoHead.tsx and all relevant page components.
+
+### Metadata
+
+Every indexable page should have:
+
+- Unique title.
+- Unique description.
+- Correct canonical URL.
+- Open Graph metadata.
+- Twitter metadata.
+- Appropriate robots directives.
+
+### Structured data
+
+Use accurate JSON-LD.
+
+Potential types:
+
+- Organization.
+- WebSite.
+- WebPage.
+- Article.
+- NewsArticle, only when genuinely applicable.
+- BreadcrumbList.
+- Person, only when accurate and appropriate.
+- Educational content structured data, only when it meets applicable requirements.
+
+Never add:
+- Fake ratings.
+- Fake reviews.
+- Fake authors.
+- Fake publication dates.
+- Fake organization credentials.
+- Fake publisher details.
+
+Validate the JSON-LD output.
+
+### Internal linking
+
+Improve navigation between:
+
+- Homepage.
+- Coding Notes.
+- Educational guides.
+- News.
+- Related articles.
+- Affiliate Products.
+- About.
+- Contact.
+- Legal pages.
+
+Avoid orphaned indexable pages.
+
+### Robots.txt
+
+Review:
+
+public/robots.txt
+
+Ensure that:
+
+- Public content is crawlable.
+- Admin routes are disallowed.
+- The correct sitemap URL is present.
+- No important public routes are accidentally blocked.
+
+Remember that robots.txt is not an access-control mechanism.
+
+### 404 handling
+
+Review GitHub Pages SPA routing.
+
+Ensure:
+
+- Unknown URLs show a proper not-found page.
+- Invalid news slugs do not display unrelated content.
+- Deleted articles do not silently display a homepage as if it were the requested article.
+- Direct route navigation works.
+- Refreshing an article page works.
+
+Avoid soft-404 behavior where possible.
+
+---
+
+# PHASE 10 — GOOGLE ADSENSE READINESS
+
+Review the website for common AdSense policy and quality concerns.
+
+Do not claim that technical changes guarantee approval.
+
+### Required pages
+
+Verify the existence and usability of:
+
+- About Us.
+- Contact Us.
+- Privacy Policy.
+- Terms and Conditions.
+- Disclaimer.
+- Affiliate Disclosure.
+- Cookie Policy.
+
+Check that these pages:
+
+- Have meaningful original content.
+- Are accessible.
+- Are linked from the website navigation or footer.
+- Contain accurate information.
+- Do not contain placeholder text.
+- Do not contain broken links.
+
+### Affiliate content
+
+Review the Affiliate Products section.
+
+Ensure:
+
+- Product descriptions provide genuine value.
+- Affiliate links work.
+- Affiliate relationships are disclosed clearly.
+- No misleading claims are made.
+- No fake reviews or fake ratings are shown.
+- Affiliate content is not presented as independent editorial reporting when it is promotional.
+
+### Advertising readiness
+
+Do not insert random AdSense scripts or invented publisher IDs.
+
+Do not generate artificial ad clicks or impressions.
+
+Do not place ads in deceptive positions.
+
+Do not create pages solely to display ads.
+
+If consent or privacy disclosures are required for the site's actual advertising configuration, document the appropriate requirements.
+
+---
+
+# PHASE 11 — PERFORMANCE AND CORE WEB VITALS
+
+Audit the website using Lighthouse where possible.
+
+Check:
+
+- LCP.
+- INP.
+- CLS.
+- TTFB.
+- JavaScript bundle size.
+- CSS size.
+- Image sizes.
+- Font loading.
+- Firestore request count.
+- Unnecessary re-renders.
+- Layout shifts.
+
+### Performance targets
+
+Aim for:
+
+- LCP <= 2.5 seconds.
+- INP <= 200 milliseconds.
+- CLS <= 0.1.
+
+These are targets, not guaranteed results.
+
+### Improvements
+
+- Lazy-load below-the-fold images.
+- Use responsive image sizes.
+- Compress oversized images.
+- Reserve image dimensions to reduce layout shift.
+- Lazy-load video embeds.
+- Avoid loading all Firestore documents.
+- Use pagination.
+- Avoid unnecessary dependencies.
+- Optimize React rendering.
+- Use appropriate caching.
+- Load fonts efficiently.
+
+Do not remove useful functionality simply to improve a Lighthouse score.
+
+Record actual measured metrics before and after changes.
+
+---
+
+# PHASE 12 — MOBILE RESPONSIVENESS AND ACCESSIBILITY
+
+Test:
+
+- Small mobile screens.
+- Standard mobile screens.
+- Tablets.
+- Desktop.
+- Large desktop.
+
+Check:
+
+- Navigation.
+- Dropdowns.
+- Admin forms.
+- News cards.
+- Article layouts.
+- Images.
+- Videos.
+- Search.
+- Pagination.
+- Footer.
+- Legal pages.
+
+Fix:
+
+- Horizontal overflow.
+- Overlapping text.
+- Small tap targets.
+- Broken layouts.
+- Unreadable typography.
+- Inaccessible forms.
+- Missing image alt text.
+- Keyboard navigation issues.
+- Poor color contrast.
+
+Preserve the existing visual identity.
+
+Do not redesign the website unnecessarily.
+
+---
+
+# PHASE 13 — GITHUB PAGES DEPLOYMENT
+
+This is a critical phase.
+
+The website is hosted on:
+
+https://fartiyal821.github.io/
+
+It is a GitHub Pages root-domain deployment.
+
+Verify the Vite base path.
+
+It should not accidentally use:
+
+`/Shortstudy/`
+
+The generated application must correctly use the root deployment path.
+
+### Inspect
+
+- package.json
+- vite.config.ts
+- GitHub Actions workflow.
+- docs directory.
+- 404.html.
+- Generated static routes.
+- Asset URLs.
+- SPA fallback.
+
+### Deployment requirements
+
+The existing deployment method must remain functional.
+
+If using GitHub Pages branch deployment:
+
+- Verify Settings > Pages configuration.
+- Verify that GitHub Pages publishes the correct branch and folder.
+- Ensure the generated `docs` folder is correct.
+
+If using GitHub Actions deployment:
+
+- Use the correct Pages artifact upload action.
+- Use the appropriate deployment action.
+- Set the required permissions.
+- Configure the environment correctly.
+- Avoid conflicting deployment methods.
+
+Do not enable two competing deployment mechanisms.
+
+### Build validation
+
+Run:
+
+`npm install`
+
+`npm run lint`
+
+`npm run build:gh-pages`
+
+Also run any existing tests.
+
+Inspect the generated files.
+
+Verify:
+
+- docs/index.html
+- docs/404.html
+- docs/sitemap.xml
+- docs/robots.txt
+- Generated article pages.
+- Asset references.
+- Metadata.
+- Route behavior.
+
+Do not claim deployment succeeded unless the deployment status confirms it.
+
+---
+
+# PHASE 14 — AUTOMATED TESTING
+
+Add or improve tests for important functionality.
+
+### News tests
+
+- Published article visibility.
+- Draft privacy.
+- Correct slug routing.
+- Article metadata.
+- Sitemap generation.
+- Search across all published articles.
+- Category filtering.
+- Pagination.
+- Video URL validation.
+- Image URL validation.
+- Source link validation.
+- Missing media handling.
+
+### Security tests
+
+- Public reads published articles.
+- Public cannot read drafts.
+- Public cannot create news.
+- Public cannot edit news.
+- Public cannot delete news.
+- Admin can perform authorized actions.
+- Unauthorized authenticated users cannot access admin operations.
+
+### SEO tests
+
+- Unique titles.
+- Unique descriptions.
+- Canonical URLs.
+- Valid sitemap XML.
+- No draft URLs in sitemap.
+- Valid JSON-LD.
+- No duplicate URLs.
+- No missing image alt attributes where required.
+
+### Deployment tests
+
+- Correct root base path.
+- No broken asset paths.
+- Direct route navigation.
+- Refresh behavior.
+- Valid 404 handling.
+
+If a test requires credentials or a live service that is unavailable, mark it as not tested. Never fabricate a passing result.
+
+---
+
+# PHASE 15 — FINAL CODE QUALITY REVIEW
+
+Before delivery:
+
+1. Remove unused imports.
+2. Remove dead code only when safe.
+3. Remove unused dependencies only after checking usage.
+4. Fix TypeScript errors.
+5. Fix lint errors.
+6. Fix build warnings where practical.
+7. Check console errors.
+8. Check broken links.
+9. Check Firestore indexes.
+10. Check responsive layouts.
+11. Check generated SEO metadata.
+12. Check security rules.
+
+Do not make unrelated refactors.
+
+Do not change Firebase project configuration without authorization.
+
+Do not change existing user data.
+
+Do not delete existing collections.
+
+Do not expose secrets.
+
+---
+
+# PHASE 16 — GITHUB WORKFLOW AND DELIVERY
+
+Work on a separate branch:
+
+`feature/final-seo-news-security-upgrade`
+
+Do not directly push unreviewed changes to main.
+
+Use the connected GitHub integration to inspect and modify repository files where authorized.
+
+If repository write access fails:
+
+- Report the exact permission error.
+- Do not claim files were changed.
+- Do not claim a commit was created.
+- Do not claim deployment was triggered.
+- Provide the exact changes that remain to be applied.
+
+After implementation:
+
+1. Commit changes.
+2. Push the feature branch.
+3. Create a pull request.
+4. Include a clear summary.
+5. Include changed files.
+6. Include testing results.
+7. Include security changes.
+8. Include deployment instructions.
+9. Include known limitations.
+
+Do not merge into main without explicit authorization.
+
+Do not deploy without explicit authorization.
+
+---
+
+# PHASE 17 — FINAL REPORT
+
+Provide a detailed final report with these sections:
+
+## A. Summary
+
+Explain what was fixed and improved.
+
+## B. Files Changed
+
+List every created, modified, and removed file.
+
+## C. News SEO
+
+Explain the static generation/prerendering approach and how individual article pages are indexed.
+
+## D. Sitemap
+
+Show how published news URLs are included and drafts are excluded.
+
+## E. Firebase Security
+
+Explain the authorization rules and the tests performed.
+
+## F. Search
+
+Explain how search now covers all published news.
+
+## G. Scheduled Publishing
+
+Explain what works and what requires a trusted scheduled service.
+
+## H. Content Improvements
+
+Summarize educational content improvements.
+
+## I. Performance
+
+Provide actual Lighthouse metrics where measured.
+
+## J. Mobile and Accessibility
+
+List devices or viewport sizes tested.
+
+## K. Deployment
+
+Provide branch name, commit SHA, pull request URL, and deployment status.
+
+## L. Remaining Issues
+
+List every unverified issue or limitation honestly.
+
+## M. Final Scores
+
+Give separate practical estimates for:
+
+- Technical SEO readiness.
+- News functionality.
+- Firebase security.
+- Performance.
+- Mobile responsiveness.
+- Content quality.
+- AdSense readiness.
+
+These must be engineering estimates, not Google scores or approval predictions.
+
+---
+
+# NON-NEGOTIABLE INSTRUCTIONS
+
+1. Do not rebuild the website.
+2. Do not change its brand identity.
+3. Do not remove existing educational content.
+4. Do not remove existing Admin functionality.
+5. Do not remove the News module.
+6. Do not introduce a custom backend.
+7. Do not expose Firebase secrets.
+8. Do not weaken Firestore Security Rules.
+9. Do not invent news or source links.
+10. Do not use fake data as production content.
+11. Do not create misleading SEO metadata.
+12. Do not generate fake reviews or ratings.
+13. Do not sacrifice usability for SEO.
+14. Do not claim tests passed when they were not run.
+15. Do not claim Google AdSense approval is guaranteed.
+16. Do not push directly to main without authorization.
+17. Preserve all unrelated working features.
+
+# FINAL OBJECTIVE
+
+Transform the existing Short Study website into a reliable, secure, fast, accessible, content-rich educational and technology news platform.
+
+The finished implementation should have:
+
+- Crawlable individual news pages.
+- Accurate dynamic sitemap.
+- Strong technical SEO.
+- Secure Firebase permissions.
+- Search across published news.
+- Reliable manual publishing.
+- High-quality educational content.
+- Excellent mobile experience.
+- Improved Core Web Vitals.
+- Correct GitHub Pages deployment.
+- AdSense-friendly content and site structure.
+
+Focus on real implementation, measurable testing, and long-term maintainability — not merely attractive code or impressive claims.

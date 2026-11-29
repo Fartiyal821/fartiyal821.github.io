@@ -12,10 +12,16 @@ import {
   Share2,
   Video as VideoIcon
 } from 'lucide-react';
-import { formatKolkataDate, formatKolkataLongDate, formatKolkataTime } from '../../lib/newsFormat';
+import {
+  expandNewsContentBlock,
+  formatKolkataDate,
+  formatKolkataLongDate,
+  formatKolkataTime
+} from '../../lib/newsFormat';
 import { isSafeRenderableHref } from '../../lib/newsMedia';
 import {
   resolvePublicAssetUrl,
+  toAbsoluteSiteUrl,
   type NewsArticle,
   type NewsContentBlock,
   type NewsSourceRole,
@@ -194,7 +200,10 @@ function SafeVideoPlayerCard({
               <img
                 src={safeThumb}
                 alt={title || 'Video thumbnail'}
+                width={1280}
+                height={720}
                 loading="lazy"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 className="h-full w-full object-cover opacity-75 transition-opacity group-hover:opacity-90"
               />
@@ -350,7 +359,10 @@ function ArticleContentBlockView({ block }: { block: NewsContentBlock }) {
           <img
             src={imgUrl}
             alt={block.alt || block.caption || 'Article figure'}
+            width={1200}
+            height={675}
             loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             className="w-full max-h-[520px] object-cover bg-[#090F1C]"
           />
@@ -415,7 +427,8 @@ export function NewsArticleRenderer({
       ? article.featuredImage.sourceUrl
       : '';
 
-  const canonicalShareUrl = `https://fartiyal821.github.io/news/${article.slug}`;
+  const canonicalShareUrl = toAbsoluteSiteUrl(`/news/${article.slug}`);
+  const expandedContentBlocks = article.content.flatMap((block) => expandNewsContentBlock(block));
 
   const handleCopyArticleUrl = () => {
     const shareTarget =
@@ -511,8 +524,12 @@ export function NewsArticleRenderer({
           <img
             src={featuredImgUrl}
             alt={article.featuredImage.alt || article.title}
+            width={1200}
+            height={675}
+            fetchPriority="high"
+            decoding="async"
             referrerPolicy="no-referrer"
-            className="w-full max-h-[540px] object-cover bg-[#090F1C]"
+            className="aspect-[16/9] w-full max-h-[540px] object-cover bg-[#090F1C]"
           />
           {(article.featuredImage.caption ||
             article.featuredImage.credit ||
@@ -547,8 +564,8 @@ export function NewsArticleRenderer({
           {article.excerpt}
         </p>
 
-        {article.content.length > 0 ? (
-          article.content.map((block) => (
+        {expandedContentBlocks.length > 0 ? (
+          expandedContentBlocks.map((block) => (
             <ArticleContentBlockView key={block.id} block={block} />
           ))
         ) : (
@@ -581,7 +598,10 @@ export function NewsArticleRenderer({
                   <img
                     src={imgUrl}
                     alt={img.alt || img.caption || `${article.title} visual ${idx + 1}`}
+                    width={800}
+                    height={500}
                     loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className="aspect-[16/10] w-full object-cover bg-[#090F1C]"
                   />
