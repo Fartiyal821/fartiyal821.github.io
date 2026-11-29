@@ -38,6 +38,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/news" className="hover:text-[#F9FAFB] transition-colors inline-block py-0.5">
+                  Short Study News
+                </Link>
+              </li>
+              <li>
                 <Link to="/affiliate-products" className="hover:text-[#F9FAFB] transition-colors inline-block py-0.5">
                   Affiliate Products
                 </Link>

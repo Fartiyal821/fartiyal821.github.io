@@ -7,6 +7,13 @@ interface SeoHeadProps {
   title: string;
   description: string;
   noIndex?: boolean;
+  ogType?: 'website' | 'article';
+  ogImage?: string;
+  canonicalUrl?: string;
+  publishedTime?: string;
+  modifiedTime?: string;
+  author?: string;
+  section?: string;
   structuredData?: Record<string, unknown> | Array<Record<string, unknown>>;
 }
 
@@ -18,6 +25,11 @@ function upsertMeta(attr: 'name' | 'property', key: string, content: string) {
     document.head.appendChild(el);
   }
   el.setAttribute('content', content);
+}
+
+function removeMeta(attr: 'name' | 'property', key: string) {
+  const el = document.querySelector(`meta[${attr}="${key}"]`);
+  if (el) el.remove();
 }
 
 function upsertLink(rel: string, href: string, type?: string) {
@@ -33,30 +45,60 @@ function upsertLink(rel: string, href: string, type?: string) {
   el.setAttribute('href', href);
 }
 
-export function SeoHead({ title, description, noIndex = false, structuredData }: SeoHeadProps) {
+export function SeoHead({
+  title,
+  description,
+  noIndex = false,
+  ogType = 'website',
+  ogImage,
+  canonicalUrl: canonicalOverride,
+  publishedTime,
+  modifiedTime,
+  author,
+  section,
+  structuredData
+}: SeoHeadProps) {
   const location = useLocation();
   const { settings } = useAppContext();
   const logoHref = resolvePublicAssetUrl(settings.logoUrl || DEFAULT_LOGO_URL);
 
   useEffect(() => {
     document.title = title;
-    const canonicalUrl = `${window.location.origin}${location.pathname}`;
-    const absoluteLogoUrl = logoHref.startsWith('http')
-      ? logoHref
-      : `${window.location.origin}${logoHref.startsWith('/') ? '' : '/'}${logoHref}`;
+    const canonicalUrl = canonicalOverride || `${window.location.origin}${location.pathname}`;
+    const resolvedOgImage = ogImage ? resolvePublicAssetUrl(ogImage) : logoHref;
+    const absoluteImageUrl = resolvedOgImage.startsWith('http')
+      ? resolvedOgImage
+      : `${window.location.origin}${resolvedOgImage.startsWith('/') ? '' : '/'}${resolvedOgImage}`;
 
     upsertLink('icon', logoHref, 'image/png');
     upsertLink('shortcut icon', logoHref, 'image/png');
     upsertLink('apple-touch-icon', logoHref);
 
     upsertMeta('name', 'description', description);
+    upsertMeta('property', 'og:type', ogType);
     upsertMeta('property', 'og:title', title);
     upsertMeta('property', 'og:description', description);
     upsertMeta('property', 'og:url', canonicalUrl);
-    upsertMeta('property', 'og:image', absoluteLogoUrl);
+    upsertMeta('property', 'og:image', absoluteImageUrl);
     upsertMeta('name', 'twitter:title', title);
     upsertMeta('name', 'twitter:description', description);
-    upsertMeta('name', 'twitter:image', absoluteLogoUrl);
+    upsertMeta('name', 'twitter:image', absoluteImageUrl);
+
+    if (ogType === 'article') {
+      if (publishedTime) upsertMeta('property', 'article:published_time', publishedTime);
+      else removeMeta('property', 'article:published_time');
+      if (modifiedTime) upsertMeta('property', 'article:modified_time', modifiedTime);
+      else removeMeta('property', 'article:modified_time');
+      if (author) upsertMeta('property', 'article:author', author);
+      else removeMeta('property', 'article:author');
+      if (section) upsertMeta('property', 'article:section', section);
+      else removeMeta('property', 'article:section');
+    } else {
+      removeMeta('property', 'article:published_time');
+      removeMeta('property', 'article:modified_time');
+      removeMeta('property', 'article:author');
+      removeMeta('property', 'article:section');
+    }
 
     let robotsEl = document.querySelector('meta[name="robots"]');
     if (noIndex) {
@@ -88,7 +130,21 @@ export function SeoHead({ title, description, noIndex = false, structuredData }:
       script.textContent = JSON.stringify(structuredData);
       document.head.appendChild(script);
     }
-  }, [title, description, noIndex, location.pathname, structuredData, logoHref]);
+  }, [
+    title,
+    description,
+    noIndex,
+    ogType,
+    ogImage,
+    canonicalOverride,
+    publishedTime,
+    modifiedTime,
+    author,
+    section,
+    location.pathname,
+    structuredData,
+    logoHref
+  ]);
 
   return null;
 }

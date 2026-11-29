@@ -23,9 +23,10 @@ import {
   PrivacyPolicyPage,
   TermsPage
 } from './pages/LegalPages';
+import { NewsArticlePage } from './pages/NewsArticlePage';
+import { NewsPage } from './pages/NewsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
-import { LivePage } from './pages/LivePage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -58,11 +59,13 @@ export default function App() {
           <ScrollToTop />
           <Routes>
             <Route path="/admin" element={<AdminDashboardPage />} />
+            <Route path="/admin/news" element={<AdminDashboardPage initialTab="news" />} />
 
             <Route element={<PublicLayout />}>
               <Route path="/" element={<HomePage />} />
               <Route path="/coding-notes" element={<CodingNotesPage />} />
-              <Route path="/live" element={<LivePage />} />
+              <Route path="/news" element={<NewsPage />} />
+              <Route path="/news/:slug" element={<NewsArticlePage />} />
               <Route path="/learn/:slug" element={<LearnGuidePage />} />
               <Route path="/affiliate-products" element={<AffiliateProductsPage />} />
               <Route path="/about" element={<AboutPage />} />

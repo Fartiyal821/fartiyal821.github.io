@@ -99,25 +99,122 @@ export interface ContactMessage {
   status: 'new' | 'reviewed';
 }
 
-export type LiveStreamStatus = 'scheduled' | 'live' | 'ended' | 'cancelled';
-export type StreamProvider = 'youtube' | 'twitch' | 'vimeo' | 'custom';
+export const NEWS_CATEGORIES = [
+  'Artificial Intelligence',
+  'Programming',
+  'Web Development',
+  'Cybersecurity',
+  'Technology',
+  'Startups',
+  'Developer Tools',
+  'Science & Innovation',
+  'General Tech'
+] as const;
 
-export interface LiveStream {
+export type NewsCategory = (typeof NEWS_CATEGORIES)[number];
+export type NewsStatus = 'draft' | 'published' | 'scheduled';
+
+export type NewsBlockType =
+  | 'paragraph'
+  | 'heading'
+  | 'subheading'
+  | 'bullet_list'
+  | 'numbered_list'
+  | 'quote'
+  | 'code'
+  | 'callout'
+  | 'table'
+  | 'image'
+  | 'video';
+
+export interface NewsContentBlock {
   id: string;
+  type: NewsBlockType;
+  text?: string;
+  items?: string[];
+  language?: string;
+  title?: string;
+  caption?: string;
+  credit?: string;
+  alt?: string;
+  url?: string;
+  sourceUrl?: string;
+  headers?: string[];
+  rows?: string[][];
+}
+
+export interface NewsFeaturedImage {
+  url: string;
+  alt: string;
+  caption: string;
+  credit: string;
+  sourceUrl: string;
+}
+
+export interface NewsAdditionalImage {
+  url: string;
+  alt: string;
+  caption: string;
+  credit: string;
+  sourceUrl: string;
+  order: number;
+}
+
+export type NewsVideoProvider = 'youtube' | 'youtube_shorts' | 'vimeo';
+
+export interface NewsVideoItem {
+  url: string;
+  embedUrl: string;
+  provider: NewsVideoProvider;
   title: string;
   description: string;
   thumbnailUrl: string;
-  provider: StreamProvider;
-  embedUrl: string;
-  status: LiveStreamStatus;
+  sourceUrl: string;
+}
+
+export type NewsSourceRole =
+  | 'original_source'
+  | 'additional_reference'
+  | 'image_credit'
+  | 'video_source';
+
+export interface NewsSourceItem {
+  name: string;
+  title: string;
+  url: string;
+  publishedDate: string;
+  role: NewsSourceRole;
+}
+
+export interface NewsSeoMetadata {
+  title: string;
+  description: string;
+  canonicalUrl: string;
+  socialImage: string;
+}
+
+export interface NewsArticle {
+  id: string;
+  title: string;
+  slug: string;
+  subtitle: string;
+  category: NewsCategory;
+  excerpt: string;
+  content: NewsContentBlock[];
+  featuredImage: NewsFeaturedImage;
+  images: NewsAdditionalImage[];
+  videos: NewsVideoItem[];
+  sources: NewsSourceItem[];
+  author: string;
+  status: NewsStatus;
+  isFeatured: boolean;
+  readingTimeMinutes: number;
+  publishedAt: Date | null;
   scheduledAt: Date | null;
-  startedAt: Date | null;
-  endedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
-  durationSeconds: number;
-  viewCount: number;
-  createdBy: string;
+  authorUid: string;
+  seo: NewsSeoMetadata;
 }
 
 export const DEFAULT_LOGO_URL = '/assets/aistudio/Minimal_Blue_Coding_Symbol_97742d69.png';

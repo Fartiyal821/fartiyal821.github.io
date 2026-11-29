@@ -69,11 +69,25 @@ service cloud.firestore {
     }
 
     function isValidFileUrl(url) {
-      return url is string && url.size() >= 5 && url.size() <= 500 &&
+      return url is string && url.size() >= 5 && url.size() <= 600 &&
         !url.matches('.*\\.\\..*') &&
         (url.matches('^/pdfs/[a-zA-Z0-9_.\\-]+\\.pdf$') ||
           url.matches('^/assets/[a-zA-Z0-9_.\\-/]+$') ||
           url.matches('^https?://.*'));
+    }
+
+    function isValidNewsCategory(cat) {
+      return cat in [
+        'Artificial Intelligence',
+        'Programming',
+        'Web Development',
+        'Cybersecurity',
+        'Technology',
+        'Startups',
+        'Developer Tools',
+        'Science & Innovation',
+        'General Tech'
+      ];
     }
 
     function isValidExternalUrl(url) {
@@ -203,33 +217,69 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
-    function isValidLiveStream(data) {
+    function isValidNewsFeaturedImage(img) {
+      return img is map &&
+        img.keys().hasAll(['url', 'alt', 'caption', 'credit', 'sourceUrl']) &&
+        img.keys().hasOnly(['url', 'alt', 'caption', 'credit', 'sourceUrl']) &&
+        img.url is string && img.url.size() <= 600 &&
+        (img.url == '' || isValidFileUrl(img.url)) &&
+        img.alt is string && img.alt.size() <= 300 &&
+        img.caption is string && img.caption.size() <= 400 &&
+        img.credit is string && img.credit.size() <= 200 &&
+        img.sourceUrl is string && img.sourceUrl.size() <= 1000 &&
+        (img.sourceUrl == '' || isValidExternalUrl(img.sourceUrl));
+    }
+
+    function isValidNewsSeo(seo) {
+      return seo is map &&
+        seo.keys().hasAll(['title', 'description', 'canonicalUrl', 'socialImage']) &&
+        seo.keys().hasOnly(['title', 'description', 'canonicalUrl', 'socialImage']) &&
+        seo.title is string && seo.title.size() <= 160 &&
+        seo.description is string && seo.description.size() <= 320 &&
+        seo.canonicalUrl is string && seo.canonicalUrl.size() <= 500 &&
+        (seo.canonicalUrl == '' || isValidExternalUrl(seo.canonicalUrl)) &&
+        seo.socialImage is string && seo.socialImage.size() <= 600 &&
+        (seo.socialImage == '' || isValidFileUrl(seo.socialImage));
+    }
+
+    function isValidNewsArticle(data) {
       return data.keys().hasAll([
-          'title', 'description', 'thumbnailUrl', 'provider', 'embedUrl',
-          'status', 'scheduledAt', 'startedAt', 'endedAt', 'createdAt',
-          'updatedAt', 'durationSeconds', 'viewCount', 'createdBy'
+          'title', 'slug', 'subtitle', 'category', 'excerpt', 'content',
+          'featuredImage', 'images', 'videos', 'sources', 'author', 'status',
+          'isFeatured', 'readingTimeMinutes', 'publishedAt', 'scheduledAt',
+          'createdAt', 'updatedAt', 'authorUid', 'seo'
         ]) &&
         data.keys().hasOnly([
-          'title', 'description', 'thumbnailUrl', 'provider', 'embedUrl',
-          'status', 'scheduledAt', 'startedAt', 'endedAt', 'createdAt',
-          'updatedAt', 'durationSeconds', 'viewCount', 'createdBy'
+          'title', 'slug', 'subtitle', 'category', 'excerpt', 'content',
+          'featuredImage', 'images', 'videos', 'sources', 'author', 'status',
+          'isFeatured', 'readingTimeMinutes', 'publishedAt', 'scheduledAt',
+          'createdAt', 'updatedAt', 'authorUid', 'seo'
         ]) &&
-        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
-        data.description is string && data.description.size() >= 10 && data.description.size() <= 2000 &&
-        data.thumbnailUrl is string && data.thumbnailUrl.size() <= 500 &&
-        (data.thumbnailUrl == '' || isValidFileUrl(data.thumbnailUrl)) &&
-        data.provider in ['youtube', 'twitch', 'vimeo', 'custom'] &&
-        data.embedUrl is string && data.embedUrl.size() >= 8 && data.embedUrl.size() <= 1000 &&
-        data.embedUrl.matches('^https://.*') &&
-        data.status in ['scheduled', 'live', 'ended', 'cancelled'] &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 180 &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 180 &&
+        data.slug.matches('^[a-z0-9-]+$') &&
+        data.subtitle is string && data.subtitle.size() <= 240 &&
+        data.category is string && data.category.size() <= 64 && isValidNewsCategory(data.category) &&
+        data.excerpt is string && data.excerpt.size() >= 10 && data.excerpt.size() <= 500 &&
+        data.content is list && data.content.size() <= 80 &&
+        (data.content.size() == 0 || (data.content[0] is map && data.content[0].type is string && data.content[0].type.size() <= 32)) &&
+        isValidNewsFeaturedImage(data.featuredImage) &&
+        data.images is list && data.images.size() <= 20 &&
+        (data.images.size() == 0 || (data.images[0] is map && data.images[0].url is string && data.images[0].url.size() <= 600)) &&
+        data.videos is list && data.videos.size() <= 10 &&
+        (data.videos.size() == 0 || (data.videos[0] is map && data.videos[0].embedUrl is string && data.videos[0].embedUrl.size() <= 1000 && data.videos[0].embedUrl.matches('^https://.*'))) &&
+        data.sources is list && data.sources.size() <= 20 &&
+        (data.sources.size() == 0 || (data.sources[0] is map && data.sources[0].url is string && data.sources[0].url.size() <= 1000)) &&
+        data.author is string && data.author.size() >= 1 && data.author.size() <= 120 &&
+        data.status in ['draft', 'published', 'scheduled'] &&
+        data.isFeatured is bool &&
+        data.readingTimeMinutes is number && data.readingTimeMinutes >= 1 && data.readingTimeMinutes <= 120 &&
+        (data.publishedAt == null || data.publishedAt is timestamp) &&
         (data.scheduledAt == null || data.scheduledAt is timestamp) &&
-        (data.startedAt == null || data.startedAt is timestamp) &&
-        (data.endedAt == null || data.endedAt is timestamp) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp &&
-        data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 5400 &&
-        data.viewCount is number && data.viewCount >= 0 &&
-        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128;
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        isValidNewsSeo(data.seo);
     }
 
     match /admins/{adminId} {
@@ -345,31 +395,28 @@ service cloud.firestore {
       allow delete: if isValidId(messageId) && isAdmin();
     }
 
-    match /live_streams/{streamId} {
-      allow get: if isValidId(streamId) && (existing().status in ['live', 'scheduled', 'ended'] || isAdmin());
-      allow list: if existing().status in ['live', 'scheduled', 'ended'] || isBootstrappedOwner();
-      allow create: if isValidId(streamId) &&
+    match /news/{articleId} {
+      allow get: if isValidId(articleId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isBootstrappedOwner();
+      allow create: if isValidId(articleId) &&
         isAdmin() &&
-        isValidLiveStream(incoming()) &&
-        incoming().createdBy == request.auth.uid &&
-        incoming().viewCount == 0 &&
+        isValidNewsArticle(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isValidId(streamId) &&
-        isValidLiveStream(incoming()) && (
-          (isAdmin() &&
-           incoming().createdBy == existing().createdBy &&
-           incoming().createdAt == existing().createdAt &&
-           incoming().updatedAt == request.time &&
-           incoming().diff(existing()).affectedKeys().hasOnly([
-             'title', 'description', 'thumbnailUrl', 'provider', 'embedUrl',
-             'status', 'scheduledAt', 'startedAt', 'endedAt', 'durationSeconds', 'updatedAt'
-           ])) ||
-          (existing().status == 'live' &&
-           incoming().diff(existing()).affectedKeys().hasOnly(['viewCount']) &&
-           incoming().viewCount == existing().viewCount + 1)
-        );
-      allow delete: if isValidId(streamId) && isAdmin();
+      allow update: if isValidId(articleId) &&
+        isAdmin() &&
+        isValidNewsArticle(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'slug', 'subtitle', 'category', 'excerpt', 'content',
+          'featuredImage', 'images', 'videos', 'sources', 'author', 'status',
+          'isFeatured', 'readingTimeMinutes', 'publishedAt', 'scheduledAt',
+          'updatedAt', 'seo'
+        ]);
+      allow delete: if isValidId(articleId) && isAdmin();
     }
   }
 }

@@ -3,32 +3,53 @@ import {
   deleteDoc,
   doc,
   getDoc,
-  increment,
+  getDocs,
+  limit,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   Timestamp,
   updateDoc,
   where,
+  type DocumentData,
+  type QueryConstraint,
+  type QueryDocumentSnapshot,
   type Unsubscribe
 } from 'firebase/firestore';
 import { AUTHORIZED_ADMIN_EMAIL, auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { normalizeImageInputUrl, parseGoogleDriveInput } from '../lib/googleDrive';
+import { createBlockId, estimateReadingTime } from '../lib/newsFormat';
+import {
+  validateNewsImageUrl,
+  validateSafeHref,
+  validateTrustedVideoUrl
+} from '../lib/newsMedia';
 import {
   CODING_CATEGORIES,
   DEFAULT_WEBSITE_SETTINGS,
+  NEWS_CATEGORIES,
   PRODUCT_CATEGORIES,
   type AffiliateProduct,
   type CodingCategory,
   type CodingNote,
   type ContactMessage,
-  type LiveStream,
-  type LiveStreamStatus,
   type MediaFile,
+  type NewsAdditionalImage,
+  type NewsArticle,
+  type NewsBlockType,
+  type NewsCategory,
+  type NewsContentBlock,
+  type NewsFeaturedImage,
+  type NewsSeoMetadata,
+  type NewsSourceItem,
+  type NewsSourceRole,
+  type NewsStatus,
+  type NewsVideoItem,
+  type NewsVideoProvider,
   type ProductCategory,
-  type StreamProvider,
   type WebsiteSettings
 } from '../types';
 
@@ -611,174 +632,567 @@ export async function deleteContactMessage(id: string): Promise<void> {
   }
 }
 
-// ---------- LIVE STREAMS ----------
+// ---------- SHORT STUDY NEWS ----------
 
-export const MAX_LIVE_STREAM_DURATION_SECONDS = 5400; // 90 minutes
+const VALID_BLOCK_TYPES: readonly NewsBlockType[] = [
+  'paragraph',
+  'heading',
+  'subheading',
+  'bullet_list',
+  'numbered_list',
+  'quote',
+  'code',
+  'callout',
+  'table',
+  'image',
+  'video'
+];
 
-function extractIframeSrcIfPresent(raw: string): string {
-  const trimmed = raw.trim();
-  const match = trimmed.match(/<iframe[^>]+src=["']([^"']+)["']/i);
-  return match ? match[1].trim() : trimmed;
+const VALID_SOURCE_ROLES: readonly NewsSourceRole[] = [
+  'original_source',
+  'additional_reference',
+  'image_credit',
+  'video_source'
+];
+
+function toOptionalDate(val: unknown): Date | null {
+  if (!val) return null;
+  if (val instanceof Timestamp) return val.toDate();
+  if (val instanceof Date) return val;
+  return null;
 }
 
-export function validateSafeEmbedUrl(rawInput: string, provider?: StreamProvider): string {
-  const extracted = extractIframeSrcIfPresent(rawInput).slice(0, 1000);
-  if (!extracted) {
-    throw new Error('Embed URL is required.');
-  }
+function mapNewsContentBlock(raw: unknown, idx: number): NewsContentBlock {
+  const b = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const type = VALID_BLOCK_TYPES.includes(b.type as NewsBlockType)
+    ? (b.type as NewsBlockType)
+    : 'paragraph';
 
-  let parsed: URL;
-  try {
-    parsed = new URL(extracted);
-  } catch {
-    throw new Error('Please enter a valid HTTPS embed URL.');
-  }
-
-  if (parsed.protocol !== 'https:') {
-    throw new Error('Embed URL must use secure HTTPS protocol (https://).');
-  }
-  if (parsed.username || parsed.password) {
-    throw new Error('Embed URL must not contain embedded credentials.');
-  }
-
-  const host = parsed.hostname.toLowerCase();
-
-  if (provider === 'youtube') {
-    const allowedYoutubeHosts = [
-      'youtube.com',
-      'www.youtube.com',
-      'm.youtube.com',
-      'youtu.be',
-      'www.youtube-nocookie.com',
-      'youtube-nocookie.com'
-    ];
-    if (!allowedYoutubeHosts.includes(host)) {
-      throw new Error('YouTube streams must use a valid youtube.com or youtu.be HTTPS URL.');
-    }
-
-    let videoId = '';
-    if (host === 'youtu.be') {
-      videoId = parsed.pathname.replace(/^\/+/, '').split('/')[0] || '';
-    } else if (parsed.pathname.startsWith('/embed/')) {
-      videoId = parsed.pathname.replace('/embed/', '').split('/')[0] || '';
-    } else if (parsed.pathname.startsWith('/live/')) {
-      videoId = parsed.pathname.replace('/live/', '').split('/')[0] || '';
-    } else if (parsed.searchParams.get('v')) {
-      videoId = parsed.searchParams.get('v') || '';
-    }
-
-    if (videoId && /^[a-zA-Z0-9_-]{6,32}$/.test(videoId)) {
-      const embedHost = host.includes('youtube-nocookie.com')
-        ? 'https://www.youtube-nocookie.com'
-        : 'https://www.youtube.com';
-      return `${embedHost}/embed/${videoId}`;
-    }
-    if (!parsed.pathname.startsWith('/embed/')) {
-      throw new Error('Could not extract a valid YouTube video or live stream ID.');
-    }
-    return parsed.toString();
-  }
-
-  if (provider === 'vimeo') {
-    if (host !== 'vimeo.com' && host !== 'www.vimeo.com' && host !== 'player.vimeo.com') {
-      throw new Error('Vimeo streams must use a valid vimeo.com or player.vimeo.com HTTPS URL.');
-    }
-    if (host !== 'player.vimeo.com') {
-      const vimeoId = parsed.pathname.replace(/^\/+/, '').split('/')[0] || '';
-      if (!/^\d{4,15}$/.test(vimeoId)) {
-        throw new Error('Could not extract a valid Vimeo video ID.');
-      }
-      return `https://player.vimeo.com/video/${vimeoId}`;
-    }
-    return parsed.toString();
-  }
-
-  if (provider === 'twitch') {
-    if (host !== 'player.twitch.tv' && host !== 'www.twitch.tv' && host !== 'twitch.tv') {
-      throw new Error('Twitch streams must use a valid twitch.tv or player.twitch.tv HTTPS URL.');
-    }
-    if (host !== 'player.twitch.tv') {
-      const channel = parsed.pathname.replace(/^\/+/, '').split('/')[0] || '';
-      if (!/^[a-zA-Z0-9_]{2,32}$/.test(channel)) {
-        throw new Error('Could not extract a valid Twitch channel name.');
-      }
-      const parentHost =
-        typeof window !== 'undefined' && window.location.hostname
-          ? window.location.hostname
-          : 'fartiyal821.github.io';
-      return `https://player.twitch.tv/?channel=${encodeURIComponent(channel)}&parent=${encodeURIComponent(parentHost)}`;
-    }
-    return parsed.toString();
-  }
-
-  return parsed.toString();
+  return {
+    id: typeof b.id === 'string' && b.id ? b.id : `blk-${idx}`,
+    type,
+    text: typeof b.text === 'string' ? b.text : undefined,
+    items: Array.isArray(b.items) ? b.items.map((x) => String(x)) : undefined,
+    language: typeof b.language === 'string' ? b.language : undefined,
+    title: typeof b.title === 'string' ? b.title : undefined,
+    caption: typeof b.caption === 'string' ? b.caption : undefined,
+    credit: typeof b.credit === 'string' ? b.credit : undefined,
+    alt: typeof b.alt === 'string' ? b.alt : undefined,
+    url: typeof b.url === 'string' ? b.url : undefined,
+    sourceUrl: typeof b.sourceUrl === 'string' ? b.sourceUrl : undefined,
+    headers: Array.isArray(b.headers) ? b.headers.map((h) => String(h)) : undefined,
+    rows: Array.isArray(b.rows)
+      ? b.rows.map((r) => (Array.isArray(r) ? r.map((c) => String(c)) : []))
+      : undefined
+  };
 }
 
-function mapLiveStream(id: string, data: Record<string, unknown>): LiveStream {
-  const status: LiveStreamStatus = ['scheduled', 'live', 'ended', 'cancelled'].includes(
-    data.status as string
-  )
-    ? (data.status as LiveStreamStatus)
-    : 'scheduled';
+function mapNewsArticle(id: string, data: Record<string, unknown>): NewsArticle {
+  const category = NEWS_CATEGORIES.includes(data.category as NewsCategory)
+    ? (data.category as NewsCategory)
+    : 'Technology';
+  const status: NewsStatus =
+    data.status === 'published' || data.status === 'scheduled' ? data.status : 'draft';
 
-  const provider: StreamProvider = ['youtube', 'twitch', 'vimeo', 'custom'].includes(
-    data.provider as string
-  )
-    ? (data.provider as StreamProvider)
-    : 'youtube';
+  const rawFeatured = (
+    data.featuredImage && typeof data.featuredImage === 'object' ? data.featuredImage : {}
+  ) as Record<string, unknown>;
+  const featuredImage: NewsFeaturedImage = {
+    url: String(rawFeatured.url || ''),
+    alt: String(rawFeatured.alt || ''),
+    caption: String(rawFeatured.caption || ''),
+    credit: String(rawFeatured.credit || ''),
+    sourceUrl: String(rawFeatured.sourceUrl || '')
+  };
+
+  const rawImages = Array.isArray(data.images) ? data.images : [];
+  const images: NewsAdditionalImage[] = rawImages
+    .map((item, idx) => {
+      const m = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      return {
+        url: String(m.url || ''),
+        alt: String(m.alt || ''),
+        caption: String(m.caption || ''),
+        credit: String(m.credit || ''),
+        sourceUrl: String(m.sourceUrl || ''),
+        order: typeof m.order === 'number' ? m.order : idx
+      };
+    })
+    .filter((img) => Boolean(img.url))
+    .sort((a, b) => a.order - b.order);
+
+  const rawVideos = Array.isArray(data.videos) ? data.videos : [];
+  const videos: NewsVideoItem[] = rawVideos
+    .map((item) => {
+      const v = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      const provider: NewsVideoProvider =
+        v.provider === 'youtube_shorts' || v.provider === 'vimeo' ? v.provider : 'youtube';
+      return {
+        url: String(v.url || ''),
+        embedUrl: String(v.embedUrl || ''),
+        provider,
+        title: String(v.title || ''),
+        description: String(v.description || ''),
+        thumbnailUrl: String(v.thumbnailUrl || ''),
+        sourceUrl: String(v.sourceUrl || '')
+      };
+    })
+    .filter((vid) => Boolean(vid.embedUrl));
+
+  const rawSources = Array.isArray(data.sources) ? data.sources : [];
+  const sources: NewsSourceItem[] = rawSources
+    .map((item) => {
+      const s = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      const role = VALID_SOURCE_ROLES.includes(s.role as NewsSourceRole)
+        ? (s.role as NewsSourceRole)
+        : 'original_source';
+      return {
+        name: String(s.name || ''),
+        title: String(s.title || ''),
+        url: String(s.url || ''),
+        publishedDate: String(s.publishedDate || ''),
+        role
+      };
+    })
+    .filter((src) => Boolean(src.name || src.url));
+
+  const rawSeo = (data.seo && typeof data.seo === 'object' ? data.seo : {}) as Record<
+    string,
+    unknown
+  >;
+  const seo: NewsSeoMetadata = {
+    title: String(rawSeo.title || ''),
+    description: String(rawSeo.description || ''),
+    canonicalUrl: String(rawSeo.canonicalUrl || ''),
+    socialImage: String(rawSeo.socialImage || '')
+  };
+
+  const content = Array.isArray(data.content)
+    ? data.content.map((b, idx) => mapNewsContentBlock(b, idx))
+    : [];
 
   return {
     id,
     title: String(data.title || ''),
-    description: String(data.description || ''),
-    thumbnailUrl: String(data.thumbnailUrl || ''),
-    provider,
-    embedUrl: String(data.embedUrl || ''),
+    slug: String(data.slug || ''),
+    subtitle: String(data.subtitle || ''),
+    category,
+    excerpt: String(data.excerpt || ''),
+    content,
+    featuredImage,
+    images,
+    videos,
+    sources,
+    author: String(data.author || 'Short Study Editorial'),
     status,
-    scheduledAt: data.scheduledAt ? toDate(data.scheduledAt) : null,
-    startedAt: data.startedAt ? toDate(data.startedAt) : null,
-    endedAt: data.endedAt ? toDate(data.endedAt) : null,
+    isFeatured: Boolean(data.isFeatured),
+    readingTimeMinutes:
+      typeof data.readingTimeMinutes === 'number' && data.readingTimeMinutes >= 1
+        ? data.readingTimeMinutes
+        : estimateReadingTime(String(data.excerpt || ''), content),
+    publishedAt: toOptionalDate(data.publishedAt),
+    scheduledAt: toOptionalDate(data.scheduledAt),
     createdAt: toDate(data.createdAt),
     updatedAt: toDate(data.updatedAt),
-    durationSeconds: typeof data.durationSeconds === 'number' ? data.durationSeconds : 0,
-    viewCount: typeof data.viewCount === 'number' ? data.viewCount : 0,
-    createdBy: String(data.createdBy || '')
+    authorUid: String(data.authorUid || ''),
+    seo
   };
 }
 
-export function subscribePublicLiveStreams(
-  onData: (streams: LiveStream[]) => void,
-  onError?: (err: Error) => void
-): Unsubscribe {
-  const path = 'live_streams';
-  const q = query(collection(db, path), where('status', 'in', ['live', 'scheduled', 'ended']));
-  return onSnapshot(
-    q,
-    (snap) => {
-      const items = snap.docs
-        .map((d) => mapLiveStream(d.id, d.data() as Record<string, unknown>))
-        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-      onData(items);
-    },
-    (error) => {
-      if (onError) onError(error);
-      else handleFirestoreError(error, OperationType.LIST, path);
-    }
-  );
+export interface NewsArticleInput {
+  title: string;
+  slug: string;
+  subtitle: string;
+  category: NewsCategory;
+  excerpt: string;
+  content: NewsContentBlock[];
+  featuredImage: NewsFeaturedImage;
+  images: NewsAdditionalImage[];
+  videos: NewsVideoItem[];
+  sources: NewsSourceItem[];
+  author: string;
+  status: NewsStatus;
+  isFeatured: boolean;
+  publishedAt: Date | null;
+  scheduledAt: Date | null;
+  seo: NewsSeoMetadata;
 }
 
-export function subscribeAllLiveStreamsAdmin(
-  onData: (streams: LiveStream[]) => void,
+function sanitizeNewsContentBlocks(blocks: NewsContentBlock[]): NewsContentBlock[] {
+  return blocks
+    .slice(0, 80)
+    .map((block) => {
+      const clean: Record<string, unknown> = {
+        id: (block.id || createBlockId()).slice(0, 64),
+        type: VALID_BLOCK_TYPES.includes(block.type) ? block.type : 'paragraph'
+      };
+      if (block.text !== undefined && block.text.trim()) {
+        clean.text = block.text.trim().slice(0, 8000);
+      }
+      if (Array.isArray(block.items)) {
+        const items = block.items
+          .map((item) => item.trim().slice(0, 600))
+          .filter(Boolean)
+          .slice(0, 40);
+        if (items.length > 0) clean.items = items;
+      }
+      if (block.language && block.language.trim()) {
+        clean.language = block.language.trim().slice(0, 40);
+      }
+      if (block.title && block.title.trim()) {
+        clean.title = block.title.trim().slice(0, 180);
+      }
+      if (block.caption && block.caption.trim()) {
+        clean.caption = block.caption.trim().slice(0, 400);
+      }
+      if (block.credit && block.credit.trim()) {
+        clean.credit = block.credit.trim().slice(0, 200);
+      }
+      if (block.alt && block.alt.trim()) {
+        clean.alt = block.alt.trim().slice(0, 300);
+      }
+      if (block.type === 'image' && block.url && block.url.trim()) {
+        clean.url = validateNewsImageUrl(block.url);
+      } else if (block.type === 'video' && block.url && block.url.trim()) {
+        const vid = validateTrustedVideoUrl(block.url);
+        clean.url = vid.embedUrl;
+        clean.sourceUrl = vid.url;
+      }
+      if (block.type !== 'video' && block.sourceUrl && block.sourceUrl.trim()) {
+        clean.sourceUrl = validateSafeHref(block.sourceUrl);
+      }
+      if (Array.isArray(block.headers)) {
+        const headers = block.headers
+          .map((h) => h.trim().slice(0, 120))
+          .filter(Boolean)
+          .slice(0, 10);
+        if (headers.length > 0) clean.headers = headers;
+      }
+      if (Array.isArray(block.rows)) {
+        const rows = block.rows
+          .slice(0, 40)
+          .map((row) => row.slice(0, 10).map((cell) => cell.trim().slice(0, 300)));
+        if (rows.length > 0) clean.rows = rows;
+      }
+      return clean as unknown as NewsContentBlock;
+    })
+    .filter((block) => {
+      if (block.type === 'image') return Boolean(block.url);
+      if (block.type === 'video') return Boolean(block.url);
+      if (block.type === 'bullet_list' || block.type === 'numbered_list') {
+        return Boolean(block.items && block.items.length > 0);
+      }
+      if (block.type === 'table') {
+        return Boolean((block.headers && block.headers.length > 0) || (block.rows && block.rows.length > 0));
+      }
+      return Boolean(block.text || block.title);
+    });
+}
+
+function buildValidatedNewsFields(input: NewsArticleInput) {
+  const title = input.title.trim().slice(0, 180);
+  if (title.length < 3) {
+    throw new Error('Article title must be at least 3 characters.');
+  }
+
+  const slug = sanitizeSlug(input.slug || title).slice(0, 180);
+  if (slug.length < 2) {
+    throw new Error('Article slug must be at least 2 characters.');
+  }
+
+  if (!NEWS_CATEGORIES.includes(input.category)) {
+    throw new Error('Please choose a valid news category.');
+  }
+
+  const excerpt = input.excerpt.trim().slice(0, 500);
+  if (excerpt.length < 10) {
+    throw new Error('Excerpt / summary must be at least 10 characters.');
+  }
+
+  const author = input.author.trim().slice(0, 120);
+  if (!author) {
+    throw new Error('Author name is required.');
+  }
+
+  const content = sanitizeNewsContentBlocks(input.content || []);
+
+  const featuredImage: NewsFeaturedImage = {
+    url: input.featuredImage.url.trim() ? validateNewsImageUrl(input.featuredImage.url) : '',
+    alt: input.featuredImage.alt.trim().slice(0, 300),
+    caption: input.featuredImage.caption.trim().slice(0, 400),
+    credit: input.featuredImage.credit.trim().slice(0, 200),
+    sourceUrl: input.featuredImage.sourceUrl.trim()
+      ? validateSafeHref(input.featuredImage.sourceUrl).slice(0, 1000)
+      : ''
+  };
+
+  const images: NewsAdditionalImage[] = (input.images || [])
+    .filter((img) => img.url && img.url.trim())
+    .slice(0, 20)
+    .map((img, idx) => ({
+      url: validateNewsImageUrl(img.url),
+      alt: (img.alt || '').trim().slice(0, 300),
+      caption: (img.caption || '').trim().slice(0, 400),
+      credit: (img.credit || '').trim().slice(0, 200),
+      sourceUrl:
+        img.sourceUrl && img.sourceUrl.trim()
+          ? validateSafeHref(img.sourceUrl).slice(0, 1000)
+          : '',
+      order: idx
+    }));
+
+  const videos: NewsVideoItem[] = (input.videos || [])
+    .filter((vid) => vid.url && vid.url.trim())
+    .slice(0, 10)
+    .map((vid) => {
+      const checked = validateTrustedVideoUrl(vid.url);
+      return {
+        url: checked.url.slice(0, 1000),
+        embedUrl: checked.embedUrl.slice(0, 1000),
+        provider: checked.provider,
+        title: (vid.title || '').trim().slice(0, 180),
+        description: (vid.description || '').trim().slice(0, 500),
+        thumbnailUrl: vid.thumbnailUrl?.trim()
+          ? validateNewsImageUrl(vid.thumbnailUrl)
+          : checked.thumbnailUrl,
+        sourceUrl:
+          vid.sourceUrl && vid.sourceUrl.trim()
+            ? validateSafeHref(vid.sourceUrl).slice(0, 1000)
+            : checked.url.slice(0, 1000)
+      };
+    });
+
+  const sources: NewsSourceItem[] = (input.sources || [])
+    .filter((src) => src.name.trim() || src.url.trim())
+    .slice(0, 20)
+    .map((src) => {
+      const validatedUrl = src.url.trim() ? validateSafeHref(src.url).slice(0, 1000) : '';
+      if (!src.name.trim()) {
+        throw new Error('Every source entry must include a source name.');
+      }
+      if (!validatedUrl) {
+        throw new Error(`Source "${src.name}" requires a valid https:// URL.`);
+      }
+      return {
+        name: src.name.trim().slice(0, 140),
+        title: (src.title || '').trim().slice(0, 200),
+        url: validatedUrl,
+        publishedDate: (src.publishedDate || '').trim().slice(0, 64),
+        role: VALID_SOURCE_ROLES.includes(src.role) ? src.role : 'original_source'
+      };
+    });
+
+  const seo: NewsSeoMetadata = {
+    title: (input.seo?.title || '').trim().slice(0, 160),
+    description: (input.seo?.description || '').trim().slice(0, 320),
+    canonicalUrl:
+      input.seo?.canonicalUrl && input.seo.canonicalUrl.trim()
+        ? validateSafeHref(input.seo.canonicalUrl).slice(0, 500)
+        : '',
+    socialImage:
+      input.seo?.socialImage && input.seo.socialImage.trim()
+        ? validateNewsImageUrl(input.seo.socialImage)
+        : ''
+  };
+
+  const readingTimeMinutes = estimateReadingTime(excerpt, content);
+
+  let publishedAtValue: ReturnType<typeof Timestamp.fromDate> | ReturnType<typeof serverTimestamp> | null =
+    input.publishedAt ? Timestamp.fromDate(input.publishedAt) : null;
+  let scheduledAtValue: ReturnType<typeof Timestamp.fromDate> | null =
+    input.scheduledAt ? Timestamp.fromDate(input.scheduledAt) : null;
+
+  if (input.status === 'published') {
+    if (!publishedAtValue) {
+      publishedAtValue = serverTimestamp();
+    }
+    scheduledAtValue = null;
+  } else if (input.status === 'scheduled') {
+    if (!input.scheduledAt || Number.isNaN(input.scheduledAt.getTime())) {
+      throw new Error('Please choose a valid Scheduled Date & Time (IST) for scheduled articles.');
+    }
+    publishedAtValue = null;
+  } else {
+    scheduledAtValue = null;
+  }
+
+  return {
+    title,
+    slug,
+    subtitle: input.subtitle.trim().slice(0, 240),
+    category: input.category,
+    excerpt,
+    content,
+    featuredImage,
+    images,
+    videos,
+    sources,
+    author,
+    status: input.status,
+    isFeatured: Boolean(input.isFeatured),
+    readingTimeMinutes,
+    publishedAt: publishedAtValue,
+    scheduledAt: scheduledAtValue,
+    seo
+  };
+}
+
+export async function isNewsSlugTaken(slug: string, excludeId?: string): Promise<boolean> {
+  const cleanSlug = sanitizeSlug(slug);
+  if (!cleanSlug) return false;
+  const q = query(collection(db, 'news'), where('slug', '==', cleanSlug), limit(5));
+  const snap = await getDocs(q);
+  return snap.docs.some((d) => d.id !== excludeId);
+}
+
+export interface NewsPageResult {
+  items: NewsArticle[];
+  hasMore: boolean;
+  nextCursor: QueryDocumentSnapshot<DocumentData> | null;
+}
+
+export async function fetchPublishedNewsPage(options: {
+  category?: NewsCategory | 'All';
+  pageSize?: number;
+  cursor?: QueryDocumentSnapshot<DocumentData> | null;
+} = {}): Promise<NewsPageResult> {
+  const { category = 'All', pageSize = 9, cursor = null } = options;
+  const path = 'news';
+
+  const constraints: QueryConstraint[] = [where('status', '==', 'published')];
+  if (category !== 'All') {
+    constraints.push(where('category', '==', category));
+  }
+  constraints.push(orderBy('publishedAt', 'desc'));
+  if (cursor) {
+    constraints.push(startAfter(cursor));
+  }
+  constraints.push(limit(pageSize + 1));
+
+  try {
+    const snap = await getDocs(query(collection(db, path), ...constraints));
+    const hasMore = snap.docs.length > pageSize;
+    const pageDocs = hasMore ? snap.docs.slice(0, pageSize) : snap.docs;
+    const items = pageDocs.map((d) => mapNewsArticle(d.id, d.data() as Record<string, unknown>));
+    const nextCursor = pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null;
+    return { items, hasMore, nextCursor };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    // Fallback if composite index is still building or missing in Firestore
+    if (message.includes('failed-precondition') || message.includes('requires an index')) {
+      const snap = await getDocs(query(collection(db, path), where('status', '==', 'published')));
+      const sorted = snap.docs
+        .map((d) => mapNewsArticle(d.id, d.data() as Record<string, unknown>))
+        .filter((item) => category === 'All' || item.category === category)
+        .sort((a, b) => {
+          const aTime = (a.publishedAt || a.updatedAt).getTime();
+          const bTime = (b.publishedAt || b.updatedAt).getTime();
+          return bTime - aTime;
+        });
+      return {
+        items: sorted.slice(0, pageSize),
+        hasMore: sorted.length > pageSize,
+        nextCursor: null
+      };
+    }
+    throw err;
+  }
+}
+
+export async function fetchPublishedNewsCategories(): Promise<NewsCategory[]> {
+  const snap = await getDocs(query(collection(db, 'news'), where('status', '==', 'published')));
+  const found = new Set<NewsCategory>();
+  for (const docSnap of snap.docs) {
+    const cat = (docSnap.data() as Record<string, unknown>).category;
+    if (NEWS_CATEGORIES.includes(cat as NewsCategory)) {
+      found.add(cat as NewsCategory);
+    }
+  }
+  return NEWS_CATEGORIES.filter((cat) => found.has(cat));
+}
+
+export async function fetchFeaturedNews(maxItems = 3): Promise<NewsArticle[]> {
+  const path = 'news';
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, path),
+        where('status', '==', 'published'),
+        where('isFeatured', '==', true),
+        orderBy('publishedAt', 'desc'),
+        limit(maxItems)
+      )
+    );
+    return snap.docs.map((d) => mapNewsArticle(d.id, d.data() as Record<string, unknown>));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (message.includes('failed-precondition') || message.includes('requires an index')) {
+      const snap = await getDocs(query(collection(db, path), where('status', '==', 'published')));
+      return snap.docs
+        .map((d) => mapNewsArticle(d.id, d.data() as Record<string, unknown>))
+        .filter((a) => a.isFeatured)
+        .sort((a, b) => {
+          const aTime = (a.publishedAt || a.updatedAt).getTime();
+          const bTime = (b.publishedAt || b.updatedAt).getTime();
+          return bTime - aTime;
+        })
+        .slice(0, maxItems);
+    }
+    throw err;
+  }
+}
+
+export async function fetchPublishedNewsBySlug(slug: string): Promise<NewsArticle | null> {
+  const cleanSlug = sanitizeSlug(slug);
+  if (!cleanSlug) return null;
+  const q = query(
+    collection(db, 'news'),
+    where('status', '==', 'published'),
+    where('slug', '==', cleanSlug),
+    limit(1)
+  );
+  const snap = await getDocs(q);
+  if (snap.empty) return null;
+  const d = snap.docs[0];
+  return mapNewsArticle(d.id, d.data() as Record<string, unknown>);
+}
+
+export async function fetchRelatedNews(
+  category: NewsCategory,
+  excludeId: string,
+  maxItems = 3
+): Promise<NewsArticle[]> {
+  const { items } = await fetchPublishedNewsPage({ category, pageSize: maxItems + 2 });
+  const sameCategory = items.filter((a) => a.id !== excludeId);
+  if (sameCategory.length >= maxItems) {
+    return sameCategory.slice(0, maxItems);
+  }
+  const { items: latest } = await fetchPublishedNewsPage({ category: 'All', pageSize: maxItems + 4 });
+  const seen = new Set(sameCategory.map((a) => a.id));
+  seen.add(excludeId);
+  const combined = [...sameCategory];
+  for (const item of latest) {
+    if (!seen.has(item.id)) {
+      combined.push(item);
+      seen.add(item.id);
+    }
+    if (combined.length >= maxItems) break;
+  }
+  return combined.slice(0, maxItems);
+}
+
+export function subscribeAllNewsAdmin(
+  onData: (articles: NewsArticle[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
-  const path = 'live_streams';
+  const path = 'news';
   const q = query(collection(db, path));
   return onSnapshot(
     q,
     (snap) => {
       const items = snap.docs
-        .map((d) => mapLiveStream(d.id, d.data() as Record<string, unknown>))
-        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+        .map((d) => mapNewsArticle(d.id, d.data() as Record<string, unknown>))
+        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
       onData(items);
     },
     (error) => {
@@ -788,176 +1202,118 @@ export function subscribeAllLiveStreamsAdmin(
   );
 }
 
-export interface LiveStreamInput {
-  title: string;
-  description: string;
-  thumbnailUrl?: string;
-  provider: StreamProvider;
-  embedUrl: string;
-  status?: LiveStreamStatus;
-  scheduledAt?: Date | null;
-}
-
-export async function createLiveStream(input: LiveStreamInput): Promise<string> {
+export async function createNewsArticle(input: NewsArticleInput): Promise<string> {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('Admin authentication required.');
 
-  const title = input.title.trim().slice(0, 160);
-  const description = input.description.trim().slice(0, 2000);
-  if (title.length < 2) {
-    throw new Error('Stream title must be at least 2 characters.');
-  }
-  if (description.length < 10) {
-    throw new Error('Stream description must be at least 10 characters.');
+  const fields = buildValidatedNewsFields(input);
+  if (await isNewsSlugTaken(fields.slug)) {
+    throw new Error(`Slug "${fields.slug}" is already used by another article. Please choose a unique slug.`);
   }
 
-  const status = input.status || 'scheduled';
-  const id = `stream-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const docRef = doc(db, 'live_streams', id);
-
+  const id = `news-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const docRef = doc(db, 'news', id);
   const payload = {
-    title,
-    description,
-    thumbnailUrl: input.thumbnailUrl ? validateSafeImageUrl(input.thumbnailUrl) : '',
-    provider: input.provider,
-    embedUrl: validateSafeEmbedUrl(input.embedUrl, input.provider),
-    status,
-    scheduledAt: input.scheduledAt ? Timestamp.fromDate(input.scheduledAt) : null,
-    startedAt: status === 'live' ? serverTimestamp() : null,
-    endedAt: status === 'ended' ? serverTimestamp() : null,
+    ...fields,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-    durationSeconds: 0,
-    viewCount: 0,
-    createdBy: uid
+    authorUid: uid
   };
 
   try {
     await setDoc(docRef, payload);
     return id;
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `live_streams/${id}`);
+    handleFirestoreError(error, OperationType.CREATE, `news/${id}`);
   }
 }
 
-export async function updateLiveStream(id: string, input: Partial<LiveStreamInput>): Promise<void> {
-  const updates: Record<string, unknown> = {
-    updatedAt: serverTimestamp()
-  };
-  if (input.title !== undefined) {
-    const title = input.title.trim().slice(0, 160);
-    if (title.length < 2) throw new Error('Stream title must be at least 2 characters.');
-    updates.title = title;
-  }
-  if (input.description !== undefined) {
-    const description = input.description.trim().slice(0, 2000);
-    if (description.length < 10) {
-      throw new Error('Stream description must be at least 10 characters.');
-    }
-    updates.description = description;
-  }
-  if (input.thumbnailUrl !== undefined) {
-    updates.thumbnailUrl = input.thumbnailUrl ? validateSafeImageUrl(input.thumbnailUrl) : '';
-  }
-  if (input.provider !== undefined) updates.provider = input.provider;
-  if (input.embedUrl !== undefined) {
-    updates.embedUrl = validateSafeEmbedUrl(input.embedUrl, input.provider);
-  }
-  if (input.status !== undefined) {
-    updates.status = input.status;
-    if (input.status === 'live') {
-      const snap = await getDoc(doc(db, 'live_streams', id));
-      if (!snap.exists() || !snap.data()?.startedAt) {
-        updates.startedAt = serverTimestamp();
-      }
-      updates.endedAt = null;
-    } else if (input.status === 'ended') {
-      const snap = await getDoc(doc(db, 'live_streams', id));
-      const existingData = snap.data();
-      if (existingData?.startedAt instanceof Timestamp) {
-        const diffSec = Math.floor((Date.now() - existingData.startedAt.toDate().getTime()) / 1000);
-        updates.durationSeconds = Math.max(0, Math.min(MAX_LIVE_STREAM_DURATION_SECONDS, diffSec));
-      }
-      updates.endedAt = serverTimestamp();
-    }
-  }
-  if (input.scheduledAt !== undefined) {
-    updates.scheduledAt = input.scheduledAt ? Timestamp.fromDate(input.scheduledAt) : null;
+export async function updateNewsArticle(id: string, input: NewsArticleInput): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Admin authentication required.');
+
+  const fields = buildValidatedNewsFields(input);
+  if (await isNewsSlugTaken(fields.slug, id)) {
+    throw new Error(`Slug "${fields.slug}" is already used by another article. Please choose a unique slug.`);
   }
 
   try {
-    await updateDoc(doc(db, 'live_streams', id), updates);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `live_streams/${id}`);
-  }
-}
-
-export async function startLiveStream(id: string): Promise<void> {
-  try {
-    await updateDoc(doc(db, 'live_streams', id), {
-      status: 'live',
-      startedAt: serverTimestamp(),
-      endedAt: null,
-      durationSeconds: 0,
+    await updateDoc(doc(db, 'news', id), {
+      ...fields,
       updatedAt: serverTimestamp()
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `live_streams/${id}`);
+    handleFirestoreError(error, OperationType.UPDATE, `news/${id}`);
   }
 }
 
-export async function endLiveStream(id: string, durationSeconds?: number): Promise<void> {
+export async function publishNewsArticle(id: string): Promise<void> {
   try {
-    let finalDuration =
-      durationSeconds !== undefined
-        ? Math.max(0, Math.min(MAX_LIVE_STREAM_DURATION_SECONDS, Number(durationSeconds) || 0))
-        : 0;
+    await updateDoc(doc(db, 'news', id), {
+      status: 'published',
+      publishedAt: serverTimestamp(),
+      scheduledAt: null,
+      updatedAt: serverTimestamp()
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `news/${id}`);
+  }
+}
 
-    if (durationSeconds === undefined) {
-      const snap = await getDoc(doc(db, 'live_streams', id));
-      const data = snap.data();
-      if (data?.startedAt instanceof Timestamp) {
-        const elapsed = Math.floor((Date.now() - data.startedAt.toDate().getTime()) / 1000);
-        finalDuration = Math.max(0, Math.min(MAX_LIVE_STREAM_DURATION_SECONDS, elapsed));
-      }
+export async function unpublishNewsArticle(id: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'news', id), {
+      status: 'draft',
+      updatedAt: serverTimestamp()
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `news/${id}`);
+  }
+}
+
+export async function toggleNewsFeatured(id: string, isFeatured: boolean): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'news', id), {
+      isFeatured,
+      updatedAt: serverTimestamp()
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `news/${id}`);
+  }
+}
+
+export async function duplicateNewsArticleAsDraft(article: NewsArticle): Promise<string> {
+  const suffix = Date.now().toString(36).slice(-5);
+  const baseSlug = article.slug.slice(0, 160);
+  const copySlug = sanitizeSlug(`${baseSlug}-copy-${suffix}`);
+
+  return createNewsArticle({
+    title: `${article.title.slice(0, 170)} (Copy)`,
+    slug: copySlug,
+    subtitle: article.subtitle,
+    category: article.category,
+    excerpt: article.excerpt,
+    content: article.content,
+    featuredImage: article.featuredImage,
+    images: article.images,
+    videos: article.videos,
+    sources: article.sources,
+    author: article.author,
+    status: 'draft',
+    isFeatured: false,
+    publishedAt: null,
+    scheduledAt: null,
+    seo: {
+      ...article.seo,
+      canonicalUrl: ''
     }
-
-    await updateDoc(doc(db, 'live_streams', id), {
-      status: 'ended',
-      endedAt: serverTimestamp(),
-      durationSeconds: finalDuration,
-      updatedAt: serverTimestamp()
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `live_streams/${id}`);
-  }
+  });
 }
 
-export async function cancelLiveStream(id: string): Promise<void> {
+export async function deleteNewsArticle(id: string): Promise<void> {
   try {
-    await updateDoc(doc(db, 'live_streams', id), {
-      status: 'cancelled',
-      updatedAt: serverTimestamp()
-    });
+    await deleteDoc(doc(db, 'news', id));
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `live_streams/${id}`);
-  }
-}
-
-export async function deleteLiveStream(id: string): Promise<void> {
-  try {
-    await deleteDoc(doc(db, 'live_streams', id));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, `live_streams/${id}`);
-  }
-}
-
-export async function incrementStreamView(id: string): Promise<void> {
-  try {
-    await updateDoc(doc(db, 'live_streams', id), {
-      viewCount: increment(1)
-    });
-  } catch (error) {
-    console.warn('View count increment failed:', error);
+    handleFirestoreError(error, OperationType.DELETE, `news/${id}`);
   }
 }
