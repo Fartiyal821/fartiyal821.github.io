@@ -2,12 +2,19 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Package } from 'lucide-react';
 import { isSafeRenderableHref } from '../lib/newsMedia';
+import {
+  cleanFeatureText,
+  cleanPlainSummary,
+  cleanSpecificationsText
+} from '../lib/sanitizeDescription';
 import type { AffiliateProduct } from '../types';
 
 export function ProductCard({ product }: { product: AffiliateProduct }) {
   const [imgError, setImgError] = useState(false);
   const safeAffiliateUrl = isSafeRenderableHref(product.affiliateUrl) ? product.affiliateUrl : '';
   const safeImageUrl = product.imageUrl && isSafeRenderableHref(product.imageUrl) ? product.imageUrl : '';
+  const cleanDescription = cleanPlainSummary(product.description);
+  const cleanSpecs = cleanSpecificationsText(product.specifications);
 
   return (
     <article className="grid grid-cols-1 gap-5 sm:gap-6 rounded-xl border border-white/[0.08] bg-[#111827] p-5 sm:p-6 transition-colors duration-150 hover:border-indigo-500/35 lg:grid-cols-12 lg:items-start">
@@ -44,7 +51,9 @@ export function ProductCard({ product }: { product: AffiliateProduct }) {
 
       {/* Middle: Description, Features, Specs, Audience, Pros & Limitations */}
       <div className="lg:col-span-7 min-w-0 space-y-4">
-        <p className="text-sm leading-relaxed text-[#D1D5DB]">{product.description}</p>
+        <p className="text-sm leading-relaxed text-[#D1D5DB] whitespace-pre-line break-words">
+          {cleanDescription}
+        </p>
 
         {product.features.length > 0 && (
           <div>
@@ -53,9 +62,9 @@ export function ProductCard({ product }: { product: AffiliateProduct }) {
             </h4>
             <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 text-sm text-[#D1D5DB]">
               {product.features.map((feat, idx) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <span className="text-[#6366F1] font-mono text-xs mt-1">-</span>
-                  <span>{feat}</span>
+                <li key={idx} className="flex items-start gap-2 min-w-0">
+                  <span className="text-[#6366F1] font-mono text-xs mt-1 shrink-0">-</span>
+                  <span className="break-words">{cleanFeatureText(feat)}</span>
                 </li>
               ))}
             </ul>
@@ -63,10 +72,10 @@ export function ProductCard({ product }: { product: AffiliateProduct }) {
         )}
 
         <div className="grid grid-cols-1 gap-3 border-t border-white/[0.06] pt-3 sm:grid-cols-2 text-xs leading-relaxed">
-          {product.specifications && (
-            <div>
+          {cleanSpecs && (
+            <div className="min-w-0 break-words">
               <span className="font-semibold text-[#F9FAFB]">Specifications: </span>
-              <span className="text-[#9CA3AF] font-mono">{product.specifications}</span>
+              <span className="text-[#9CA3AF] font-mono">{cleanSpecs}</span>
             </div>
           )}
           {product.suitableAudience && (

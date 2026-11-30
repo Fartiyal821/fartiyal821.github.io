@@ -15,6 +15,12 @@ import {
   validateSafeHref,
   validateTrustedVideoUrl
 } from '../src/lib/newsMedia';
+import {
+  cleanFeatureText,
+  cleanPlainSummary,
+  cleanSpecificationsText,
+  sanitizeEditorialDescription
+} from '../src/lib/sanitizeDescription';
 import type { NewsArticle } from '../src/types';
 
 function makeArticle(overrides: Partial<NewsArticle> = {}): NewsArticle {
@@ -278,4 +284,29 @@ test('CURRICULUM_MODULES provide expectedOutput, lineByLine, interactive exercis
       assert.ok(topic.exercise.answer.trim().length > 3);
     }
   }
+});
+
+test('sanitizeEditorialDescription removes accidental AI conversation leftovers while preserving genuine study guide text', () => {
+  const dirty = `Python Programming – The Basics is a 10-page study guide for Class 11 students.
+
+By Short study.
+
+---
+
+I didn't claim it is "better than all other notes", because I can't prove that. If you want a stronger comparison line, tell me what the other notes on your site lack and I'll work it in.`;
+
+  const clean = sanitizeEditorialDescription(dirty);
+  assert.ok(clean.includes('Python Programming – The Basics is a 10-page study guide'));
+  assert.ok(clean.includes('By Short Study.'));
+  assert.ok(!clean.includes("didn't claim"));
+  assert.ok(!clean.includes('stronger comparison line'));
+  assert.ok(!clean.includes("work it in"));
+
+  const unfinished = 'Yeh chapter Python Basics se pehle padhne ke liye perfect foundation hai. Short study ki taraf se, easy language mein,';
+  assert.ok(sanitizeEditorialDescription(unfinished).endsWith('easy language mein.'));
+
+  assert.equal(cleanFeatureText('- 104-Key Full-Size Keyboard'), '104-Key Full-Size Keyboard');
+  assert.equal(cleanSpecificationsText('Brand\tDell\n\nModel\tD15260'), 'Brand: Dell · Model: D15260');
+  assert.ok(!cleanPlainSummary('# Heading\n**Bold**').includes('# '));
+  assert.ok(!cleanPlainSummary('# Heading\n**Bold**').includes('**'));
 });

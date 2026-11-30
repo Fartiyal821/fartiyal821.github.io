@@ -1172,15 +1172,47 @@ function renderHomeStaticMainHtml(publishedArticles) {
       ${renderFooterFallbackHtml()}`;
 }
 
-function renderCodingNotesStaticMainHtml(codingNotes = []) {
-  const formatCatalogSummary = (raw) =>
-    String(raw || '')
-      .replace(/^#{1,6}\s+/gm, '')
-      .replace(/\*\*(.+?)\*\*/g, '$1')
-      .replace(/\*(.+?)\*/g, '$1')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
+function sanitizeEditorialDescriptionText(raw) {
+  let text = String(raw || '').replace(/\r\n/g, '\n').trim();
+  if (!text) return '';
+  text = text
+    .replace(
+      /(?:^|\n)\s*---+\s*\n[\s\S]*?(?:didn['’]t claim|stronger comparison line|tell me what|work it in|as an ai|here is a |let me know if you want)[\s\S]*$/i,
+      ''
+    )
+    .trim();
+  text = text
+    .replace(
+      /(?:^|\n)\s*(?:I didn['’]t claim[^\n]*|If you want a stronger comparison[^\n]*|Let me know if you(?:'d| would) like[^\n]*)\s*$/gi,
+      ''
+    )
+    .trim();
+  text = text.replace(/\n\s*---+\s*$/, '').trim();
+  text = text.replace(/\bBy Short study\./g, 'By Short Study.');
+  text = text.replace(/,\s*$/, '.');
+  return text.replace(/\n{3,}/g, '\n\n').trim();
+}
 
+function formatCatalogPlainSummary(raw) {
+  return sanitizeEditorialDescriptionText(raw)
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s*[-*]\s+/gm, '• ')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/\*(.+?)\*/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function formatCatalogSpecsText(raw) {
+  return String(raw || '')
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/\t+/g, ': ').trim())
+    .filter(Boolean)
+    .join(' · ');
+}
+
+function renderCodingNotesStaticMainHtml(codingNotes = []) {
   const publishedNotesSection =
     codingNotes.length > 0
       ? `<section>
@@ -1190,7 +1222,7 @@ function renderCodingNotesStaticMainHtml(codingNotes = []) {
               const safeUrl = isSafeHttpOrSiteUrl(note.fileUrl) ? note.fileUrl : '';
               return `<li><article><h3>${escapeHtml(note.title)}</h3><p>${escapeHtml(
                 note.language
-              )}</p><p>${escapeHtml(formatCatalogSummary(note.description))}</p>${
+              )}</p><p>${escapeHtml(formatCatalogPlainSummary(note.description))}</p>${
                 safeUrl
                   ? `<p><a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">Open PDF Resource</a></p>`
                   : ''
@@ -1284,14 +1316,6 @@ function renderNewsStaticMainHtml(publishedArticles) {
 }
 
 function renderAffiliateProductsStaticMainHtml(affiliateProducts = []) {
-  const cleanMarkdownSummary = (raw) =>
-    String(raw || '')
-      .replace(/^#{1,6}\s+/gm, '')
-      .replace(/\*\*(.+?)\*\*/g, '$1')
-      .replace(/\*(.+?)\*/g, '$1')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-
   const productsSection =
     affiliateProducts.length > 0
       ? `<section>
@@ -1299,11 +1323,12 @@ function renderAffiliateProductsStaticMainHtml(affiliateProducts = []) {
           <ul>${affiliateProducts
             .map((product) => {
               const safeUrl = isSafeHttpOrSiteUrl(product.affiliateUrl) ? product.affiliateUrl : '';
+              const specsText = formatCatalogSpecsText(product.specifications);
               return `<li><article><h3>${escapeHtml(product.name)}</h3><p>${escapeHtml(
                 product.category
-              )}</p><p>${escapeHtml(cleanMarkdownSummary(product.description))}</p>${
-                product.specifications
-                  ? `<p><strong>Specifications:</strong> ${escapeHtml(product.specifications)}</p>`
+              )}</p><p>${escapeHtml(formatCatalogPlainSummary(product.description))}</p>${
+                specsText
+                  ? `<p><strong>Specifications:</strong> ${escapeHtml(specsText)}</p>`
                   : ''
               }${
                 product.suitableAudience
@@ -1432,8 +1457,8 @@ function renderLegalStaticMainHtml(route) {
         </section>
         <section>
           <h2>3. Cookies, Analytics &amp; Third-Party Advertising (Google AdSense)</h2>
-          <p>Short Study uses essential local storage and cookies to operate securely and remember your consent settings. Non-essential analytics or advertising technologies are not activated unless you provide consent through our cookie preferences interface.</p>
-          <p>When advertising services such as Google AdSense are enabled on this site, third-party vendors, including Google, use cookies to serve ads based on prior visits to this website or other websites.</p>
+          <p>Short Study uses essential local storage and cookies to operate securely and remember your consent settings. Non-essential analytics or advertising scripts are not active unless configured by the site publisher and enabled with your consent through our cookie preferences interface.</p>
+          <p>If and when Google AdSense or similar third-party advertising services are enabled on this site, third-party vendors, including Google, use cookies to serve ads based on prior visits to this website or other websites.</p>
           <ul>
             <li>Opt out of personalized advertising via Google Ads Settings: <a href="https://adssettings.google.com/" rel="noopener noreferrer">https://adssettings.google.com/</a></li>
             <li>Opt out of third-party vendor cookies for personalized advertising: <a href="https://www.aboutads.info/" rel="noopener noreferrer">https://www.aboutads.info/</a></li>
@@ -1450,7 +1475,7 @@ function renderLegalStaticMainHtml(route) {
         </section>
         <section>
           <h2>6. Policy Updates &amp; Contact Information</h2>
-          <p>Short Study · Address: Bajwalpur Rampur Road, Haldwani, Uttarakhand, India · Email: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></p>
+          <p>Short Study · Official Email: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a> · Online Form: <a href="/contact/">Contact Us</a></p>
         </section>`;
   } else if (route === 'terms-and-conditions') {
     body = `

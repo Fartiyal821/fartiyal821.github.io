@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Download, ExternalLink, Eye, FileText, X } from 'lucide-react';
 import { getPdfDisplayUrls } from '../lib/googleDrive';
 import type { CodingNote } from '../types';
@@ -20,6 +20,15 @@ export function formatShortDate(date: Date): string {
 
 export function PdfNoteCard({ note }: { note: CodingNote }) {
   const [embedOpen, setEmbedOpen] = useState(false);
+
+  useEffect(() => {
+    if (!embedOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEmbedOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [embedOpen]);
 
   const safeDownloadName = note.filename?.toLowerCase().endsWith('.pdf')
     ? note.filename
@@ -54,11 +63,11 @@ export function PdfNoteCard({ note }: { note: CodingNote }) {
               <span>Updated {formatShortDate(note.updatedAt)}</span>
             </div>
 
-            <h3 className="font-display text-base font-semibold text-[#F9FAFB] leading-snug">
+            <h3 className="font-display text-base font-semibold text-[#F9FAFB] leading-snug break-words">
               {note.title}
             </h3>
 
-            <p className="text-sm leading-relaxed text-[#9CA3AF] line-clamp-2">
+            <p className="text-sm leading-relaxed text-[#9CA3AF] line-clamp-3 break-words">
               {note.description}
             </p>
           </div>

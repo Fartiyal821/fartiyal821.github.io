@@ -115,6 +115,10 @@ test('GitHub Pages docs/ production build contains complete static HTML, verifie
       !/\b(lorem ipsum|coming soon|placeholder text|placeholder content|under construction)\b/i.test(html),
       `Placeholder copy detected in docs/${rel}`
     );
+    assert.ok(
+      !/didn['’]t claim|stronger comparison line|work it in|bajwalpur rampur road/i.test(html),
+      `Accidental AI conversation text or personal residential address detected in docs/${rel}`
+    );
 
     const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
     const descMatch = html.match(/<meta\s+name="description"\s+content="([^"]+)"/i);

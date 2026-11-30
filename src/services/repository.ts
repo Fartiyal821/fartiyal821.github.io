@@ -34,6 +34,12 @@ import {
   validateTrustedVideoUrl
 } from '../lib/newsMedia';
 import {
+  cleanFeatureText,
+  cleanPlainSummary,
+  cleanSpecificationsText,
+  sanitizeEditorialDescription
+} from '../lib/sanitizeDescription';
+import {
   CODING_CATEGORIES,
   DEFAULT_AUTOMATION_SETTINGS,
   DEFAULT_WEBSITE_SETTINGS,
@@ -127,15 +133,20 @@ export async function checkIsAdminUser(uid: string, email?: string | null): Prom
 
 // ---------- CODING NOTES ----------
 
-function mapNote(id: string, data: Record<string, unknown>): CodingNote {
+function mapNote(
+  id: string,
+  data: Record<string, unknown>,
+  sanitizePublic: boolean = false
+): CodingNote {
   const lang = CODING_CATEGORIES.includes(data.language as CodingCategory)
     ? (data.language as CodingCategory)
     : 'Other Programming Resources';
+  const rawDescription = String(data.description || '');
   return {
     id,
     title: String(data.title || ''),
     slug: String(data.slug || ''),
-    description: String(data.description || ''),
+    description: sanitizePublic ? sanitizeEditorialDescription(rawDescription) : rawDescription,
     language: lang,
     fileUrl: String(data.fileUrl || ''),
     fileSize: typeof data.fileSize === 'number' ? data.fileSize : 0,
@@ -161,7 +172,7 @@ export function subscribePublishedNotes(
     q,
     (snap) => {
       const items = snap.docs
-        .map((d) => mapNote(d.id, d.data() as Record<string, unknown>))
+        .map((d) => mapNote(d.id, d.data() as Record<string, unknown>, true))
         .filter((item) => !isLegacyStarterNote(item))
         .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
       onData(items);
@@ -265,19 +276,28 @@ export async function deleteCodingNote(id: string): Promise<void> {
 
 // ---------- AFFILIATE PRODUCTS ----------
 
-function mapProduct(id: string, data: Record<string, unknown>): AffiliateProduct {
+function mapProduct(
+  id: string,
+  data: Record<string, unknown>,
+  sanitizePublic: boolean = false
+): AffiliateProduct {
   const cat = PRODUCT_CATEGORIES.includes(data.category as ProductCategory)
     ? (data.category as ProductCategory)
     : 'Other Technology Products';
   const rawFeatures = Array.isArray(data.features) ? data.features : [];
+  const rawDescription = String(data.description || '');
+  const rawSpecs = String(data.specifications || '');
   return {
     id,
     name: String(data.name || ''),
-    description: String(data.description || ''),
+    description: sanitizePublic ? cleanPlainSummary(rawDescription) : rawDescription,
     imageUrl: String(data.imageUrl || ''),
     category: cat,
-    features: rawFeatures.map((f) => String(f)).slice(0, 12),
-    specifications: String(data.specifications || ''),
+    features: rawFeatures
+      .map((f) => (sanitizePublic ? cleanFeatureText(String(f)) : String(f)))
+      .filter(Boolean)
+      .slice(0, 12),
+    specifications: sanitizePublic ? cleanSpecificationsText(rawSpecs) : rawSpecs,
     suitableAudience: String(data.suitableAudience || ''),
     advantages: String(data.advantages || ''),
     limitations: String(data.limitations || ''),
@@ -300,7 +320,7 @@ export function subscribePublishedProducts(
     q,
     (snap) => {
       const items = snap.docs
-        .map((d) => mapProduct(d.id, d.data() as Record<string, unknown>))
+        .map((d) => mapProduct(d.id, d.data() as Record<string, unknown>, true))
         .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
       onData(items);
     },

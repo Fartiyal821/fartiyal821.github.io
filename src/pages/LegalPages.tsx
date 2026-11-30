@@ -118,15 +118,16 @@ export function PrivacyPolicyPage() {
         </h2>
         <p>
           Short Study uses essential local storage and cookies to operate securely and remember your
-          consent settings. Non-essential analytics or advertising technologies are not activated
-          unless you provide consent through our cookie preferences interface.
+          consent settings. Non-essential analytics or advertising scripts are not active unless
+          configured by the site publisher and enabled with your consent through our cookie
+          preferences interface.
         </p>
         <p>
-          When advertising services such as Google AdSense are enabled on this site, third-party
-          vendors, including Google, use cookies to serve ads based on a user&apos;s prior visits to
-          this website or other websites. Google&apos;s use of advertising cookies enables it and
-          its partners to serve ads to users based on their visit to Short Study and/or other sites
-          on the Internet.
+          If and when Google AdSense or similar third-party advertising services are enabled on
+          this site, third-party vendors, including Google, use cookies to serve ads based on a
+          user&apos;s prior visits to this website or other websites. Google&apos;s use of
+          advertising cookies enables it and its partners to serve ads to users based on their visit
+          to Short Study and/or other sites on the Internet.
         </p>
         <ul className="list-disc pl-5 space-y-1.5 text-[#9CA3AF]">
           <li>
@@ -204,17 +205,22 @@ export function PrivacyPolicyPage() {
           We may update this Privacy Policy from time to time to reflect technical or regulatory
           changes. Updates take effect when published on this page with a revised effective date.
         </p>
-        <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-5 text-sm text-[#D1D5DB] space-y-1">
+        <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-5 text-sm text-[#D1D5DB] space-y-1.5">
           <p className="font-semibold text-[#F9FAFB]">{settings.siteName}</p>
-          <p>Address: Bajwalpur Rampur Road, Haldwani, Uttarakhand, India</p>
           <p>
-            Email:{' '}
+            Official Email:{' '}
             <a
               href={`mailto:${settings.contactEmail}`}
-              className="text-[#06B6D4] underline hover:text-cyan-300"
+              className="text-[#06B6D4] underline hover:text-cyan-300 break-all"
             >
               {settings.contactEmail}
             </a>
+          </p>
+          <p>
+            Online Inquiry:{' '}
+            <Link to="/contact" className="text-indigo-300 underline hover:text-white">
+              Contact Us Form
+            </Link>
           </p>
         </div>
       </section>
