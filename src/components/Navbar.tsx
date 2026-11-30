@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
-import { DEFAULT_LOGO_URL, resolvePublicAssetUrl } from '../types';
+import { resolveBrandUiLogoUrl } from '../types';
 
 const NAV_LINKS = [
   { to: '/', label: 'Home' },
@@ -16,11 +16,20 @@ const NAV_LINKS = [
 export function Navbar() {
   const { settings } = useAppContext();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const logoSrc = resolvePublicAssetUrl(settings.logoUrl || DEFAULT_LOGO_URL);
+  const logoSrc = resolveBrandUiLogoUrl(settings.logoUrl);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
 
   return (
     <header className="sticky top-0 z-40 h-16 border-b border-white/[0.08] bg-[#030712]/90 backdrop-blur-md">
-      <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-4 sm:gap-8 px-5 sm:px-6">
+      <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-4 sm:gap-6 px-5 sm:px-6">
         {/* Zone 1: Single-line Brand Wordmark */}
         <Link
           to="/"
@@ -38,8 +47,8 @@ export function Navbar() {
           <span className="font-display">{settings.logoText || settings.siteName}</span>
         </Link>
 
-        {/* Zone 2: 5 concise single-line text links */}
-        <nav aria-label="Main navigation" className="hidden md:flex items-center gap-6 lg:gap-7">
+        {/* Zone 2: Desktop single-line text links (lg+ avoids 768px tablet crowding) */}
+        <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-6 xl:gap-7">
           {NAV_LINKS.map((item) => (
             <NavLink
               key={item.to}
@@ -58,7 +67,7 @@ export function Navbar() {
           ))}
         </nav>
 
-        {/* Zone 3: Primary CTA + Mobile Toggle */}
+        {/* Zone 3: Primary CTA + Mobile/Tablet Toggle */}
         <div className="flex items-center gap-3 shrink-0">
           <Link
             to="/coding-notes"
@@ -71,19 +80,21 @@ export function Navbar() {
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
+            aria-controls="mobile-navigation-drawer"
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-[#090F1C] text-[#F9FAFB] hover:bg-[#111827] transition-colors"
+            className="inline-flex lg:hidden h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-[#090F1C] text-[#F9FAFB] hover:bg-[#111827] transition-colors"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Navigation Drawer */}
+      {/* Mobile / Tablet Navigation Drawer */}
       {mobileOpen && (
         <nav
+          id="mobile-navigation-drawer"
           aria-label="Mobile navigation"
-          className="md:hidden border-b border-white/[0.08] bg-[#090F1C]/98 backdrop-blur-md px-5 py-5 space-y-1.5 shadow-2xl"
+          className="lg:hidden border-b border-white/[0.08] bg-[#090F1C]/98 backdrop-blur-md px-5 py-5 space-y-1.5 shadow-2xl"
         >
           {NAV_LINKS.map((item) => (
             <NavLink
@@ -103,7 +114,7 @@ export function Navbar() {
             </NavLink>
           ))}
 
-          <div className="pt-3 mt-2 border-t border-white/[0.08]">
+          <div className="pt-3 mt-2 border-t border-white/[0.08] sm:hidden">
             <Link
               to="/coding-notes"
               onClick={() => setMobileOpen(false)}

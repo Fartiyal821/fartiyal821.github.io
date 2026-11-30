@@ -601,7 +601,7 @@ export async function runDailyTechNewsAutomation(options = {}) {
         seo: {
           title: story.title,
           description: story.excerpt,
-          canonicalUrl: `https://fartiyal821.github.io/news/${story.slug}`,
+          canonicalUrl: `https://fartiyal821.github.io/news/${story.slug}/`,
           socialImage: story.imageUrl || ''
         },
         keywords: [story.category, story.publisher, 'Technology'],

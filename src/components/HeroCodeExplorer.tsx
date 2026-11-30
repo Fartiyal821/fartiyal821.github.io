@@ -111,29 +111,45 @@ export function HeroCodeExplorer() {
           <span className="truncate">{current.filename}</span>
         </div>
 
-        <div className="grid grid-cols-4 sm:flex items-center gap-1 rounded-lg bg-[#030712] p-1">
-          {SNIPPETS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setActiveId(tab.id);
-                setCopied(false);
-              }}
-              className={`rounded-md px-2.5 py-1.5 sm:py-1 text-xs font-medium transition-colors whitespace-nowrap text-center ${
-                activeId === tab.id
-                  ? 'bg-[#6366F1] text-white'
-                  : 'text-[#9CA3AF] hover:text-white'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div
+          role="tablist"
+          aria-label="Code language examples"
+          className="grid grid-cols-4 sm:flex items-center gap-1 rounded-lg bg-[#030712] p-1"
+        >
+          {SNIPPETS.map((tab) => {
+            const selected = activeId === tab.id;
+            return (
+              <button
+                key={tab.id}
+                id={`hero-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls="hero-code-panel"
+                onClick={() => {
+                  setActiveId(tab.id);
+                  setCopied(false);
+                }}
+                className={`rounded-md px-2.5 py-1.5 sm:py-1 text-xs font-medium transition-colors whitespace-nowrap text-center ${
+                  selected
+                    ? 'bg-[#6366F1] text-white'
+                    : 'text-[#9CA3AF] hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Code Viewport */}
-      <div className="p-4 sm:p-5 overflow-x-auto">
+      <div
+        id="hero-code-panel"
+        role="tabpanel"
+        aria-labelledby={`hero-tab-${current.id}`}
+        className="p-4 sm:p-5 overflow-x-auto"
+      >
         <pre className="font-mono text-xs sm:text-[13px] leading-relaxed text-[#E5E7EB]">
           <code>{current.code}</code>
         </pre>

@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
 import { Mail, ArrowUpRight } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
-import { DEFAULT_LOGO_URL, resolvePublicAssetUrl } from '../types';
+import { DEFAULT_LOGO_URL, resolveBrandUiLogoUrl } from '../types';
 
 export function Footer() {
   const { settings, setCookieModalOpen } = useAppContext();
   const currentYear = new Date().getFullYear();
-  const logoSrc = resolvePublicAssetUrl(settings.logoUrl || DEFAULT_LOGO_URL);
+  const logoSrc = resolveBrandUiLogoUrl(settings.logoUrl || DEFAULT_LOGO_URL);
 
   return (
     <footer className="border-t border-white/[0.08] bg-[#090F1C]">

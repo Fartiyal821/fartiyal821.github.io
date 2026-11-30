@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck, X } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
@@ -10,20 +10,29 @@ export function CookieConsent() {
 
   const showBanner = !cookieConsent.decided && !cookieModalOpen;
 
+  useEffect(() => {
+    if (!cookieModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCookieModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [cookieModalOpen, setCookieModalOpen]);
+
   return (
     <>
       {showBanner && (
         <aside
           aria-label="Cookie consent notice"
-          className="fixed bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 z-50 mx-auto max-w-4xl rounded-xl border border-white/15 bg-[#111827]/95 p-4 shadow-2xl backdrop-blur-md sm:p-5"
+          className="fixed bottom-2.5 left-2.5 right-2.5 sm:bottom-4 sm:left-4 sm:right-4 z-50 mx-auto max-w-4xl rounded-xl border border-white/15 bg-[#111827]/95 p-3.5 shadow-2xl backdrop-blur-md sm:p-5"
         >
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#F9FAFB]">
-                <ShieldCheck className="h-4 w-4 text-[#10B981]" />
+          <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#F9FAFB]">
+                <ShieldCheck className="h-4 w-4 text-[#10B981] shrink-0" />
                 <span>Your Privacy &amp; Cookie Choices</span>
               </div>
-              <p className="text-xs leading-relaxed text-[#9CA3AF] max-w-2xl">
+              <p className="text-[11px] sm:text-xs leading-relaxed text-[#9CA3AF] max-w-2xl">
                 Short Study uses essential cookies for site security and preferences. Optional analytics
                 and advertising cookies are only enabled with your consent. Review our{' '}
                 <Link to="/cookie-policy" className="text-indigo-300 underline hover:text-white">
@@ -37,7 +46,7 @@ export function CookieConsent() {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 shrink-0">
+            <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -45,21 +54,21 @@ export function CookieConsent() {
                   setAdvertising(cookieConsent.advertising);
                   setCookieModalOpen(true);
                 }}
-                className="rounded-lg border border-white/15 bg-transparent px-3.5 py-2.5 sm:py-2 text-xs font-medium text-[#F9FAFB] hover:bg-white/5 transition-colors whitespace-nowrap text-center"
+                className="rounded-lg border border-white/15 bg-transparent px-2 sm:px-3.5 py-2 text-[11px] sm:text-xs font-medium text-[#F9FAFB] hover:bg-white/5 transition-colors whitespace-nowrap text-center"
               >
-                Manage Preferences
+                Preferences
               </button>
               <button
                 type="button"
                 onClick={() => saveCookieConsent(false, false)}
-                className="rounded-lg border border-white/15 bg-[#090F1C] px-3.5 py-2.5 sm:py-2 text-xs font-medium text-[#F9FAFB] hover:bg-white/10 transition-colors whitespace-nowrap text-center"
+                className="rounded-lg border border-white/15 bg-[#090F1C] px-2 sm:px-3.5 py-2 text-[11px] sm:text-xs font-medium text-[#F9FAFB] hover:bg-white/10 transition-colors whitespace-nowrap text-center"
               >
-                Reject Non-Essential
+                Reject
               </button>
               <button
                 type="button"
                 onClick={() => saveCookieConsent(true, true)}
-                className="col-span-2 sm:col-span-1 rounded-lg bg-[#6366F1] px-4 py-2.5 sm:py-2 text-xs font-medium text-white hover:bg-indigo-500 transition-colors whitespace-nowrap text-center"
+                className="rounded-lg bg-[#6366F1] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs font-medium text-white hover:bg-indigo-500 transition-colors whitespace-nowrap text-center"
               >
                 Accept All
               </button>

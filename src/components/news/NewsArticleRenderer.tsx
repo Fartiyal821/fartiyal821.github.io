@@ -21,7 +21,7 @@ import {
 import { isSafeRenderableHref } from '../../lib/newsMedia';
 import {
   resolvePublicAssetUrl,
-  toAbsoluteSiteUrl,
+  toCanonicalSiteUrl,
   type NewsArticle,
   type NewsContentBlock,
   type NewsSourceRole,
@@ -427,7 +427,7 @@ export function NewsArticleRenderer({
       ? article.featuredImage.sourceUrl
       : '';
 
-  const canonicalShareUrl = toAbsoluteSiteUrl(`/news/${article.slug}`);
+  const canonicalShareUrl = toCanonicalSiteUrl(`/news/${article.slug}`);
   const expandedContentBlocks = article.content.flatMap((block) => expandNewsContentBlock(block));
 
   const handleCopyArticleUrl = () => {

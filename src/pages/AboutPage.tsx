@@ -3,17 +3,37 @@ import { ArrowRight, BookOpen, Code2, ShieldCheck } from 'lucide-react';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { SeoHead } from '../components/SeoHead';
 import { useAppContext } from '../context/AppContext';
-import { SITE_ORIGIN } from '../types';
+import { SITE_ORIGIN, toCanonicalSiteUrl } from '../types';
 
 export function AboutPage() {
   const { settings } = useAppContext();
+  const canonicalUrl = toCanonicalSiteUrl('/about');
+  const description =
+    'Learn what Short Study is, why the platform was built for coding students and developers, and how we curate programming notes and tech recommendations.';
 
   return (
     <>
       <SeoHead
         title={`About Us – ${settings.siteName}`}
-        description="Learn what Short Study is, why the platform was built for coding students and developers, and how we curate programming notes and tech recommendations."
-        canonicalUrl={`${SITE_ORIGIN}/about`}
+        description={description}
+        canonicalUrl={canonicalUrl}
+        structuredData={[
+          {
+            '@context': 'https://schema.org',
+            '@type': 'AboutPage',
+            name: `About ${settings.siteName}`,
+            description,
+            url: canonicalUrl
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
+              { '@type': 'ListItem', position: 2, name: 'About Us', item: canonicalUrl }
+            ]
+          }
+        ]}
       />
 
       <div className="mx-auto max-w-4xl px-5 py-10 sm:px-6 sm:py-12">

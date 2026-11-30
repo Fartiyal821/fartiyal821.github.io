@@ -209,7 +209,7 @@ int main(void) {
             'Why do we write %% instead of a single % inside printf("... (%.1f%%)\\n", ...)?',
           hint: 'printf treats % as the start of a format specifier.',
           answer:
-            'A single % begins a format placeholder like %d or %f; doubling it as %% instructs printf to output a literal percent character.'
+            'A single % begins a format specifier like %d or %f; doubling it as %% instructs printf to output a literal percent character.'
         }
       },
       {
@@ -582,7 +582,7 @@ if (searchInput && countLabel) {
       },
       {
         label: 'MDN CSS Grid Layout Guide',
-        url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout'
+        url: 'https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Grid_layout'
       },
       {
         label: 'MDN JavaScript & DOM Guide',
@@ -703,7 +703,7 @@ Accept: text/html,application/xhtml+xml`,
     references: [
       {
         label: 'MDN HTTP Overview',
-        url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview'
+        url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview'
       },
       {
         label: 'PostgreSQL SQL Tutorial',

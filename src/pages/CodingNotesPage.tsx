@@ -6,7 +6,7 @@ import { PdfNoteCard } from '../components/PdfNoteCard';
 import { SeoHead } from '../components/SeoHead';
 import { CURRICULUM_MODULES } from '../data/curriculumContent';
 import { subscribePublishedNotes } from '../services/repository';
-import { CODING_CATEGORIES, SITE_ORIGIN, type CodingNote } from '../types';
+import { CODING_CATEGORIES, SITE_ORIGIN, toCanonicalSiteUrl, type CodingNote } from '../types';
 
 type SortOption = 'newest' | 'updated' | 'title';
 
@@ -74,7 +74,30 @@ export function CodingNotesPage() {
       <SeoHead
         title="Coding Notes & Printable Programming PDFs – Short Study"
         description="Search and download original programming PDF notes across Python, C, C++, JavaScript, HTML, CSS, SQL, DSA, and Computer Science fundamentals."
-        canonicalUrl={`${SITE_ORIGIN}/coding-notes`}
+        canonicalUrl={toCanonicalSiteUrl('/coding-notes')}
+        structuredData={[
+          {
+            '@context': 'https://schema.org',
+            '@type': 'CollectionPage',
+            name: 'Coding Notes Library',
+            description:
+              'Search and download original programming PDF notes across Python, C, C++, JavaScript, HTML, CSS, SQL, DSA, and Computer Science fundamentals.',
+            url: toCanonicalSiteUrl('/coding-notes')
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: 'Coding Notes',
+                item: toCanonicalSiteUrl('/coding-notes')
+              }
+            ]
+          }
+        ]}
       />
 
       <div className="mx-auto max-w-6xl px-5 py-10 sm:px-6 sm:py-12">
@@ -170,11 +193,21 @@ export function CodingNotesPage() {
               ))}
             </div>
           ) : filteredNotes.length > 0 ? (
-            <div className="space-y-4">
-              {filteredNotes.map((note) => (
-                <PdfNoteCard key={note.id} note={note} />
-              ))}
-            </div>
+            <section aria-labelledby="published-pdfs-heading" className="space-y-4">
+              <h2
+                id="published-pdfs-heading"
+                className="font-display text-xl font-bold text-[#F9FAFB]"
+              >
+                {selectedCategory === 'All'
+                  ? 'Published Coding Notes PDFs'
+                  : `${selectedCategory} PDF Notes`}
+              </h2>
+              <div className="space-y-4">
+                {filteredNotes.map((note) => (
+                  <PdfNoteCard key={note.id} note={note} />
+                ))}
+              </div>
+            </section>
           ) : (
             <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-10 text-center">
               <FileText className="mx-auto h-9 w-9 text-indigo-400" />

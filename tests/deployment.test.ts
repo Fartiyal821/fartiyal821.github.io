@@ -78,6 +78,21 @@ test('GitHub Pages docs/ production build contains complete static HTML, verifie
   assert.match(robotsTxt, /Disallow:\s*\/admin/);
   assert.match(robotsTxt, /Sitemap:\s*https:\/\/fartiyal821\.github\.io\/sitemap\.xml/);
 
+  // Ensure workspace Paste_* files and unreferenced screenshots are excluded from deployed docs/assets/aistudio/
+  const aistudioAssetsDir = path.join(DOCS_DIR, 'assets', 'aistudio');
+  if (fs.existsSync(aistudioAssetsDir)) {
+    const entries = fs.readdirSync(aistudioAssetsDir);
+    for (const entry of entries) {
+      assert.ok(!entry.startsWith('Paste_'), `Leaked paste file in docs/assets/aistudio/: ${entry}`);
+    }
+    assert.ok(entries.includes('Minimal_Blue_Coding_Symbol_97742d69.png'));
+    assert.ok(entries.includes('logo-64.png'));
+    const fullLogoSize = fs.statSync(path.join(aistudioAssetsDir, 'Minimal_Blue_Coding_Symbol_97742d69.png')).size;
+    const uiLogoSize = fs.statSync(path.join(aistudioAssetsDir, 'logo-64.png')).size;
+    assert.ok(fullLogoSize < 120 * 1024, `Expected compressed OG logo (<120KB), got ${fullLogoSize}B`);
+    assert.ok(uiLogoSize < 10 * 1024, `Expected tiny UI icon (<10KB), got ${uiLogoSize}B`);
+  }
+
   // Validate search index & every published article static page
   const rawIndex = JSON.parse(fs.readFileSync(path.join(DOCS_DIR, 'news-search-index.json'), 'utf8'));
   validateNewsSearchIndex(rawIndex);
@@ -89,28 +104,64 @@ test('GitHub Pages docs/ production build contains complete static HTML, verifie
     expectedArticleSlugs: publishedSlugs
   });
 
+  const seenTitles = new Set<string>();
+  const seenDescriptions = new Set<string>();
+
+  const assertHtmlIntegrity = (html: string, rel: string) => {
+    assert.ok(!html.includes('/Shortstudy/'), `/Shortstudy/ leaked into docs/${rel}`);
+    assert.equal(html.match(/<title>/g)?.length, 1, `Expected single <title> in docs/${rel}`);
+    assert.equal(html.match(/<h1[\s>]/g)?.length, 1, `Expected single <h1> in docs/${rel}`);
+    assert.ok(
+      !/\b(lorem ipsum|coming soon|placeholder text|placeholder content|under construction)\b/i.test(html),
+      `Placeholder copy detected in docs/${rel}`
+    );
+
+    const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
+    const descMatch = html.match(/<meta\s+name="description"\s+content="([^"]+)"/i);
+    assert.ok(titleMatch && titleMatch[1].trim(), `Empty <title> in docs/${rel}`);
+    assert.ok(descMatch && descMatch[1].trim(), `Empty meta description in docs/${rel}`);
+    assert.ok(!seenTitles.has(titleMatch[1]), `Duplicate title "${titleMatch[1]}" in docs/${rel}`);
+    assert.ok(!seenDescriptions.has(descMatch[1]), `Duplicate description in docs/${rel}`);
+    seenTitles.add(titleMatch[1]);
+    seenDescriptions.add(descMatch[1]);
+
+    // Verify valid JSON-LD parsing
+    const jsonLdMatches = [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)];
+    assert.ok(jsonLdMatches.length >= 1, `Missing JSON-LD structured data in docs/${rel}`);
+    for (const m of jsonLdMatches) {
+      JSON.parse(m[1]);
+    }
+
+    // Verify heading hierarchy (no h1 -> h3 skip without h2)
+    const headingLevels = [...html.matchAll(/<h([1-6])[\s>]/gi)].map((m) => Number(m[1]));
+    let sawH2 = false;
+    for (const lvl of headingLevels) {
+      if (lvl === 2) sawH2 = true;
+      if (lvl === 3 && !sawH2) {
+        throw new Error(`Heading hierarchy skip (h1 -> h3 before any h2) in docs/${rel}`);
+      }
+    }
+  };
+
   for (const article of rawIndex.articles as Array<{ slug: string; title: string }>) {
-    const articleHtmlPath = path.join(DOCS_DIR, 'news', article.slug, 'index.html');
-    assert.ok(fs.existsSync(articleHtmlPath), `Missing static article HTML: docs/news/${article.slug}/index.html`);
+    const rel = `news/${article.slug}/index.html`;
+    const articleHtmlPath = path.join(DOCS_DIR, rel);
+    assert.ok(fs.existsSync(articleHtmlPath), `Missing static article HTML: docs/${rel}`);
     const articleHtml = fs.readFileSync(articleHtmlPath, 'utf8');
-    assert.ok(!articleHtml.includes('/Shortstudy/'));
+    assertHtmlIntegrity(articleHtml, rel);
     assert.equal(articleHtml.match(/rel="canonical"/g)?.length, 1);
-    assert.ok(articleHtml.includes(`href="${SITE_ORIGIN}/news/${article.slug}"`));
+    assert.ok(articleHtml.includes(`href="${SITE_ORIGIN}/news/${article.slug}/"`));
     assert.ok(articleHtml.includes('"@type":"NewsArticle"'));
-    assert.ok(articleHtml.includes('<h1>'), `Missing <h1> in docs/news/${article.slug}/index.html`);
   }
 
-  // Verify static content richness across all 11 static routes (no empty placeholders or duplicate metadata)
+  // Verify static content richness across all 11 static routes
   for (const def of STATIC_ROUTE_DEFS) {
     const rel = def.route ? `${def.route}/index.html` : 'index.html';
     const html = fs.readFileSync(path.join(DOCS_DIR, rel), 'utf8');
-    const expectedCanonical = def.route ? `${SITE_ORIGIN}/${def.route}` : `${SITE_ORIGIN}/`;
-    assert.ok(!html.includes('/Shortstudy/'), `/Shortstudy/ leaked into docs/${rel}`);
+    const expectedCanonical = def.route ? `${SITE_ORIGIN}/${def.route}/` : `${SITE_ORIGIN}/`;
+    assertHtmlIntegrity(html, rel);
     assert.equal(html.match(/rel="canonical"/g)?.length, 1, `Expected single canonical in docs/${rel}`);
     assert.ok(html.includes(`href="${expectedCanonical}"`), `Missing canonical ${expectedCanonical} in docs/${rel}`);
-    assert.equal(html.match(/<title>/g)?.length, 1, `Duplicate <title> in docs/${rel}`);
-    assert.equal(html.match(/<h1[\s>]/g)?.length, 1, `Expected single <h1> in docs/${rel}`);
-    assert.ok(!/lorem ipsum|coming soon|placeholder/i.test(html), `Placeholder copy detected in docs/${rel}`);
     assert.ok((html.match(/<section[\s>]/g) || []).length >= 2, `Expected multi-section content in docs/${rel}`);
   }
 
@@ -118,9 +169,10 @@ test('GitHub Pages docs/ production build contains complete static HTML, verifie
   for (const guide of LEARN_ROUTE_DEFS) {
     const rel = `learn/${guide.slug}/index.html`;
     const html = fs.readFileSync(path.join(DOCS_DIR, rel), 'utf8');
-    assert.ok(!html.includes('/Shortstudy/'));
+    assertHtmlIntegrity(html, rel);
     assert.equal(html.match(/rel="canonical"/g)?.length, 1);
-    assert.ok(html.includes(`href="${SITE_ORIGIN}/learn/${guide.slug}"`));
+    assert.ok(html.includes(`href="${SITE_ORIGIN}/learn/${guide.slug}/"`));
+    assert.ok(html.includes('"@type":"TechArticle"'));
     assert.ok(html.includes('<pre><code>'), `Missing code examples in docs/${rel}`);
     assert.ok(html.includes('Expected Output'), `Missing Expected Output in docs/${rel}`);
     assert.ok(html.includes('Line-by-Line Breakdown'), `Missing Line-by-Line Breakdown in docs/${rel}`);

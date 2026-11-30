@@ -5,7 +5,7 @@ import { Breadcrumbs } from '../components/Breadcrumbs';
 import { ProductCard } from '../components/ProductCard';
 import { SeoHead } from '../components/SeoHead';
 import { subscribePublishedProducts } from '../services/repository';
-import { PRODUCT_CATEGORIES, SITE_ORIGIN, type AffiliateProduct } from '../types';
+import { PRODUCT_CATEGORIES, SITE_ORIGIN, toCanonicalSiteUrl, type AffiliateProduct } from '../types';
 
 export function AffiliateProductsPage() {
   const [products, setProducts] = useState<AffiliateProduct[]>([]);
@@ -46,7 +46,30 @@ export function AffiliateProductsPage() {
       <SeoHead
         title="Recommended Technology Products for Programmers – Short Study"
         description="Explore practical developer keyboards, laptops, audio equipment, storage devices, and study accessories with transparent specifications and disclosures."
-        canonicalUrl={`${SITE_ORIGIN}/affiliate-products`}
+        canonicalUrl={toCanonicalSiteUrl('/affiliate-products')}
+        structuredData={[
+          {
+            '@context': 'https://schema.org',
+            '@type': 'CollectionPage',
+            name: 'Technology & Study Gear',
+            description:
+              'Practical hardware, developer tools, and study accessories selected for coding students and software engineers.',
+            url: toCanonicalSiteUrl('/affiliate-products')
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: 'Affiliate Products',
+                item: toCanonicalSiteUrl('/affiliate-products')
+              }
+            ]
+          }
+        ]}
       />
 
       <div className="mx-auto max-w-6xl px-5 py-10 sm:px-6 sm:py-12">
@@ -142,11 +165,21 @@ export function AffiliateProductsPage() {
               ))}
             </div>
           ) : filteredProducts.length > 0 ? (
-            <div className="space-y-6">
-              {filteredProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
+            <section aria-labelledby="curated-products-heading" className="space-y-5">
+              <h2
+                id="curated-products-heading"
+                className="font-display text-xl font-bold text-[#F9FAFB]"
+              >
+                {selectedCategory === 'All'
+                  ? 'Curated Hardware & Study Tools'
+                  : selectedCategory}
+              </h2>
+              <div className="space-y-6">
+                {filteredProducts.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+            </section>
           ) : (
             <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-10 text-center">
               <Package className="mx-auto h-9 w-9 text-[#06B6D4]" />

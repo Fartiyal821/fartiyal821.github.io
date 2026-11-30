@@ -102,7 +102,32 @@ jobs:
                 throw new Error(`Missing static article HTML: ${articleFile}`);
               }
             }
-            console.log(`Verified ${searchIdx.articles.length} static news articles and ${jsMatches.length + cssMatches.length} entry assets.`);
+
+            const aistudioDir = path.join("docs", "assets", "aistudio");
+            if (fs.existsSync(aistudioDir)) {
+              for (const entry of fs.readdirSync(aistudioDir)) {
+                if (entry.startsWith("Paste_")) {
+                  throw new Error(`Leaked workspace Paste file found in docs/assets/aistudio: ${entry}`);
+                }
+              }
+            }
+
+            const htmlFiles = [];
+            const walk = (dir) => {
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) walk(full);
+                else if (entry.name.endsWith(".html")) htmlFiles.push(full);
+              }
+            };
+            walk("docs");
+            for (const file of htmlFiles) {
+              const html = fs.readFileSync(file, "utf8");
+              for (const m of html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)) {
+                JSON.parse(m[1]);
+              }
+            }
+            console.log(`Verified ${searchIdx.articles.length} static news articles, ${htmlFiles.length} HTML files, and ${jsMatches.length + cssMatches.length} entry assets.`);
           '
 
   verify-live-site:
@@ -124,18 +149,20 @@ jobs:
             const searchIdx = JSON.parse(fs.readFileSync("docs/news-search-index.json", "utf8"));
             const routes = [
               "/",
-              "/news",
-              "/coding-notes",
-              "/about",
-              "/privacy-policy",
-              "/learn/python-programming",
-              ...(searchIdx.articles[0] ? [`/news/${searchIdx.articles[0].slug}`] : [])
+              "/news/",
+              "/coding-notes/",
+              "/affiliate-products/",
+              "/about/",
+              "/contact/",
+              "/privacy-policy/",
+              "/learn/python-programming/",
+              ...(searchIdx.articles[0] ? [`/news/${searchIdx.articles[0].slug}/`] : [])
             ];
 
             for (const route of routes) {
-              const res = await fetch(`${ORIGIN}${route}`, { redirect: "follow" });
-              if (!res.ok) {
-                throw new Error(`Live route ${route} returned HTTP ${res.status}`);
+              const res = await fetch(`${ORIGIN}${route}`, { redirect: "manual" });
+              if (res.status !== 200) {
+                throw new Error(`Canonical route ${route} returned HTTP ${res.status} (expected direct 200 OK)`);
               }
               const html = await res.text();
               if (html.includes("/Shortstudy/")) {

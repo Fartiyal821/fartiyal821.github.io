@@ -9,6 +9,7 @@ import {
   DEFAULT_LOGO_URL,
   SITE_ORIGIN,
   toAbsoluteSiteUrl,
+  toCanonicalSiteUrl,
   type NewsArticle
 } from '../types';
 
@@ -138,9 +139,10 @@ export function NewsArticlePage() {
 
   const seoTitle = article.seo.title || `${article.title} – Short Study News`;
   const seoDesc = article.seo.description || article.excerpt;
-  const canonicalUrl = article.seo.canonicalUrl || `${SITE_ORIGIN}/news/${article.slug}`;
+  const canonicalUrl = toCanonicalSiteUrl(article.seo.canonicalUrl || `/news/${article.slug}`);
   const socialImageRaw = article.seo.socialImage || article.featuredImage.url || DEFAULT_LOGO_URL;
   const socialImageAbs = toAbsoluteSiteUrl(socialImageRaw);
+  const authorIsOrg = /\b(editorial|desk|team|short study|newsroom)\b|\//i.test(article.author);
 
   const publishedIso = article.publishedAt
     ? article.publishedAt.toISOString()
@@ -160,7 +162,7 @@ export function NewsArticlePage() {
       '@id': canonicalUrl
     },
     author: {
-      '@type': 'Person',
+      '@type': authorIsOrg ? 'Organization' : 'Person',
       name: article.author
     },
     publisher: {
@@ -192,7 +194,7 @@ export function NewsArticlePage() {
         '@type': 'ListItem',
         position: 2,
         name: 'Short Study News',
-        item: `${SITE_ORIGIN}/news`
+        item: toCanonicalSiteUrl('/news')
       },
       {
         '@type': 'ListItem',

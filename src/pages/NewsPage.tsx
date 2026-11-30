@@ -11,7 +11,13 @@ import {
   fetchPublishedNewsPage,
   searchPublishedNews
 } from '../services/repository';
-import { NEWS_CATEGORIES, SITE_ORIGIN, type NewsArticle, type NewsCategory } from '../types';
+import {
+  NEWS_CATEGORIES,
+  SITE_ORIGIN,
+  toCanonicalSiteUrl,
+  type NewsArticle,
+  type NewsCategory
+} from '../types';
 
 const PAGE_SIZE = 9;
 const SEARCH_PAGE_SIZE = 12;
@@ -185,7 +191,7 @@ export function NewsPage() {
       <SeoHead
         title="Short Study News – Technology, AI & Programming Updates"
         description="Read curated technology news, developer tooling updates, programming language releases, and computer science developments on Short Study News."
-        canonicalUrl={`${SITE_ORIGIN}/news`}
+        canonicalUrl={toCanonicalSiteUrl('/news')}
         structuredData={[
           {
             '@context': 'https://schema.org',
@@ -193,7 +199,7 @@ export function NewsPage() {
             name: 'Short Study News',
             description:
               'Technology, artificial intelligence, programming, and developer tools journalism and analysis on Short Study.',
-            url: `${SITE_ORIGIN}/news`
+            url: toCanonicalSiteUrl('/news')
           },
           {
             '@context': 'https://schema.org',
@@ -209,7 +215,7 @@ export function NewsPage() {
                 '@type': 'ListItem',
                 position: 2,
                 name: 'Short Study News',
-                item: `${SITE_ORIGIN}/news`
+                item: toCanonicalSiteUrl('/news')
               }
             ]
           }
@@ -366,19 +372,21 @@ export function NewsPage() {
 
             {/* Latest / Search Results Grid */}
             <section aria-label="Latest news articles" className="space-y-5">
-              {(showFeaturedSection || isSearchActive) && (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
-                  <h2 className="font-display text-lg font-bold text-[#F9FAFB]">
-                    {isSearchActive ? `Search Results for "${searchQuery.trim()}"` : 'Latest Stories'}
-                  </h2>
-                  {isSearchActive && (
-                    <span className="font-mono text-xs text-[#9CA3AF] tabular-nums">
-                      {totalDisplayedCount}{' '}
-                      {totalDisplayedCount === 1 ? 'result' : 'results'} across published news
-                    </span>
-                  )}
-                </div>
-              )}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
+                <h2 className="font-display text-lg font-bold text-[#F9FAFB]">
+                  {isSearchActive
+                    ? `Search Results for "${searchQuery.trim()}"`
+                    : selectedCategory === 'All'
+                    ? 'Latest Stories'
+                    : `${selectedCategory} Coverage`}
+                </h2>
+                {isSearchActive && (
+                  <span className="font-mono text-xs text-[#9CA3AF] tabular-nums">
+                    {totalDisplayedCount}{' '}
+                    {totalDisplayedCount === 1 ? 'result' : 'results'} across published news
+                  </span>
+                )}
+              </div>
 
               {displayedArticles.length > 0 ? (
                 <>

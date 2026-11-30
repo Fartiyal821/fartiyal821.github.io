@@ -13,7 +13,7 @@ import {
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { SeoHead } from '../components/SeoHead';
 import { CURRICULUM_MODULES } from '../data/curriculumContent';
-import { DEFAULT_LOGO_URL, SITE_ORIGIN, toAbsoluteSiteUrl } from '../types';
+import { DEFAULT_LOGO_URL, SITE_ORIGIN, toAbsoluteSiteUrl, toCanonicalSiteUrl } from '../types';
 
 export function LearnGuidePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -45,7 +45,7 @@ export function LearnGuidePage() {
     );
   }
 
-  const canonicalUrl = `${SITE_ORIGIN}/learn/${moduleData.slug}`;
+  const canonicalUrl = toCanonicalSiteUrl(`/learn/${moduleData.slug}`);
 
   return (
     <>
@@ -57,15 +57,15 @@ export function LearnGuidePage() {
         structuredData={[
           {
             '@context': 'https://schema.org',
-            '@type': 'Article',
+            '@type': 'TechArticle',
             headline: moduleData.title,
             description: moduleData.shortSummary,
             mainEntityOfPage: canonicalUrl,
-            author: { '@type': 'Organization', name: 'Short Study', url: SITE_ORIGIN },
+            author: { '@type': 'Organization', name: 'Short Study', url: `${SITE_ORIGIN}/` },
             publisher: {
               '@type': 'Organization',
               name: 'Short Study',
-              url: SITE_ORIGIN,
+              url: `${SITE_ORIGIN}/`,
               logo: {
                 '@type': 'ImageObject',
                 url: toAbsoluteSiteUrl(DEFAULT_LOGO_URL)
@@ -81,7 +81,7 @@ export function LearnGuidePage() {
                 '@type': 'ListItem',
                 position: 2,
                 name: 'Coding Notes',
-                item: `${SITE_ORIGIN}/coding-notes`
+                item: toCanonicalSiteUrl('/coding-notes')
               },
               {
                 '@type': 'ListItem',

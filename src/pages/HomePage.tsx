@@ -60,20 +60,34 @@ export function HomePage() {
         title={settings.seoTitle}
         description={settings.seoDescription}
         canonicalUrl={`${SITE_ORIGIN}/`}
-        structuredData={{
-          '@context': 'https://schema.org',
-          '@type': 'WebSite',
-          name: settings.siteName,
-          description: settings.siteDescription,
-          url: `${SITE_ORIGIN}/`,
-          publisher: {
-            '@type': 'Organization',
+        structuredData={[
+          {
+            '@context': 'https://schema.org',
+            '@type': 'WebSite',
             name: settings.siteName,
+            description: settings.seoDescription,
             url: `${SITE_ORIGIN}/`,
-            email: settings.contactEmail,
-            sameAs: [settings.instagramUrl]
+            publisher: {
+              '@type': 'Organization',
+              name: settings.siteName,
+              url: `${SITE_ORIGIN}/`,
+              email: settings.contactEmail,
+              sameAs: [settings.instagramUrl]
+            }
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: HOME_FAQS.map((item) => ({
+              '@type': 'Question',
+              name: item.q,
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: item.a
+              }
+            }))
           }
-        }}
+        ]}
       />
 
       {/* 1. Hero Section */}
@@ -145,7 +159,7 @@ export function HomePage() {
       </section>
 
       {/* 3. Programming Languages */}
-      <section className="border-b border-white/[0.08] bg-[#090F1C]">
+      <section className="border-b border-white/[0.08] bg-[#030712]">
         <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 sm:py-16">
           <div className="mb-7 sm:mb-8 max-w-2xl">
             <h2 className="font-display text-2xl font-bold tracking-tight text-[#F9FAFB] sm:text-3xl">
@@ -177,7 +191,7 @@ export function HomePage() {
       </section>
 
       {/* 5. Latest Learning Resources (Original Curriculum Modules) */}
-      <section className="border-b border-white/[0.08] bg-[#030712]">
+      <section className="border-b border-white/[0.08] bg-[#090F1C]">
         <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 sm:py-16">
           <div className="mb-7 sm:mb-8 max-w-2xl">
             <h2 className="font-display text-2xl font-bold tracking-tight text-[#F9FAFB] sm:text-3xl">
@@ -280,11 +294,15 @@ export function HomePage() {
           <div className="divide-y divide-white/[0.08] rounded-xl border border-white/[0.08] bg-[#111827]">
             {HOME_FAQS.map((item, idx) => {
               const isOpen = openFaq === idx;
+              const panelId = `home-faq-panel-${idx}`;
+              const btnId = `home-faq-btn-${idx}`;
               return (
                 <div key={idx}>
                   <button
+                    id={btnId}
                     type="button"
                     aria-expanded={isOpen}
+                    aria-controls={panelId}
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
                     className="flex w-full items-center justify-between gap-4 px-5 py-4 sm:px-6 text-left text-sm sm:text-base font-medium text-[#F9FAFB] hover:bg-white/[0.02]"
                   >
@@ -296,7 +314,12 @@ export function HomePage() {
                     />
                   </button>
                   {isOpen && (
-                    <div className="px-5 pb-5 sm:px-6 text-sm leading-relaxed text-[#9CA3AF]">
+                    <div
+                      id={panelId}
+                      role="region"
+                      aria-labelledby={btnId}
+                      className="px-5 pb-5 sm:px-6 text-sm leading-relaxed text-[#9CA3AF]"
+                    >
                       {item.a}
                     </div>
                   )}

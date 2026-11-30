@@ -6,8 +6,8 @@ import { CURRICULUM_MODULES } from '../src/data/curriculumData.mjs';
 export const SITE_ORIGIN = 'https://fartiyal821.github.io';
 export const DEFAULT_LOGO_URL = '/assets/aistudio/Minimal_Blue_Coding_Symbol_97742d69.png';
 export const CONTACT_EMAIL = 'gauravfartiyal751@gmail.com';
-export const INSTAGRAM_HANDLE = '@short__study';
-export const INSTAGRAM_URL = 'https://www.instagram.com/short__study/';
+export const INSTAGRAM_HANDLE = '@shortstudy999';
+export const INSTAGRAM_URL = 'https://www.instagram.com/shortstudy999/';
 
 const SAFE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SITEMAP_NS = 'http://www.sitemaps.org/schemas/sitemap/0.9';
@@ -228,10 +228,31 @@ export function isSafeHttpOrSiteUrl(value) {
 
 export function toAbsoluteUrl(pathOrUrl, origin = SITE_ORIGIN) {
   const trimmed = String(pathOrUrl || '').trim();
-  if (!trimmed) return origin;
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  if (!trimmed) return `${cleanOrigin}/`;
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (!trimmed.startsWith('/')) return `${origin.replace(/\/+$/, '')}/${trimmed}`;
-  return `${origin.replace(/\/+$/, '')}${trimmed}`;
+  if (!trimmed.startsWith('/')) return `${cleanOrigin}/${trimmed}`;
+  return `${cleanOrigin}${trimmed}`;
+}
+
+export function toCanonicalUrl(pathOrUrl, origin = SITE_ORIGIN) {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const trimmed = String(pathOrUrl || '').trim();
+  if (!trimmed || trimmed === '/') return `${cleanOrigin}/`;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      const base = `${parsed.protocol}//${parsed.host}`;
+      const cleanPath = parsed.pathname.replace(/\/+$/, '');
+      return cleanPath ? `${base}${cleanPath}/` : `${base}/`;
+    } catch {
+      return `${cleanOrigin}/`;
+    }
+  }
+  const withoutQuery = trimmed.split(/[?#]/)[0] || '/';
+  const normalized = withoutQuery.startsWith('/') ? withoutQuery : `/${withoutQuery}`;
+  const cleanPath = normalized.replace(/\/+$/, '');
+  return cleanPath ? `${cleanOrigin}${cleanPath}/` : `${cleanOrigin}/`;
 }
 
 export function parseFirestoreValue(valueObj) {
@@ -299,7 +320,7 @@ export function normalizeArticleFromFirestoreDoc(doc) {
   const rawSocialImage = typeof seoObj.socialImage === 'string' ? seoObj.socialImage.trim() : '';
 
   const socialImage = toAbsoluteUrl(rawSocialImage || rawFeaturedUrl || DEFAULT_LOGO_URL);
-  const canonicalUrl = `${SITE_ORIGIN}/news/${slug}`;
+  const canonicalUrl = toCanonicalUrl(`/news/${slug}`);
   const excerpt = String(raw.excerpt || raw.subtitle || '').trim();
   const seoTitle = String(seoObj.title || `${title} – Short Study News`).trim();
   const seoDescription = String(seoObj.description || excerpt).trim();
@@ -592,7 +613,7 @@ export function validatePublishedArticles(articles) {
     if (!article.author || !String(article.author).trim()) {
       errors.push(`Missing author for article ${article.slug}`);
     }
-    const expectedCanonical = `${SITE_ORIGIN}/news/${article.slug}`;
+    const expectedCanonical = toCanonicalUrl(`/news/${article.slug}`);
     if (!article.seo?.canonicalUrl || article.seo.canonicalUrl !== expectedCanonical) {
       errors.push(`Invalid canonical URL for ${article.slug}: ${article.seo?.canonicalUrl}`);
     }
@@ -605,6 +626,111 @@ export function validatePublishedArticles(articles) {
   }
 
   return errors;
+}
+
+/**
+ * Best-effort non-blocking fetch of published coding notes, affiliate products, and global settings
+ * for richer static HTML generation without blocking offline builds.
+ */
+async function fetchPublishedCatalogForStaticHtml(firebaseConfig, fetchImpl) {
+  const empty = {
+    codingNotes: [],
+    affiliateProducts: [],
+    siteSettings: {
+      contactEmail: CONTACT_EMAIL,
+      instagramHandle: INSTAGRAM_HANDLE,
+      instagramUrl: INSTAGRAM_URL
+    }
+  };
+  if (!firebaseConfig?.projectId || !firebaseConfig?.apiKey) return empty;
+
+  const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
+  const baseDocUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    firebaseConfig.projectId
+  )}/databases/${encodeURIComponent(dbId)}/documents`;
+  const runQueryEndpoint = `${baseDocUrl}:runQuery?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+
+  const postQuery = async (structuredQuery) => {
+    const response =
+      typeof fetchImpl === 'function'
+        ? await fetchImpl(runQueryEndpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ structuredQuery })
+          })
+        : await postJsonNoKeepAlive(runQueryEndpoint, { structuredQuery }, 8000);
+    if (!response.ok) return [];
+    const payload = await response.json();
+    return Array.isArray(payload) ? payload.filter((row) => row && row.document).map((r) => r.document) : [];
+  };
+
+  try {
+    const [noteDocs, productDocs] = await Promise.all([
+      postQuery({
+        from: [{ collectionId: 'coding_notes' }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: 'isPublished' },
+            op: 'EQUAL',
+            value: { booleanValue: true }
+          }
+        },
+        limit: 100
+      }).catch(() => []),
+      postQuery({
+        from: [{ collectionId: 'affiliate_products' }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: 'isPublished' },
+            op: 'EQUAL',
+            value: { booleanValue: true }
+          }
+        },
+        limit: 100
+      }).catch(() => [])
+    ]);
+
+    const codingNotes = noteDocs
+      .map((doc) => {
+        const raw = {};
+        for (const [k, v] of Object.entries(doc.fields || {})) raw[k] = parseFirestoreValue(v);
+        if (!raw.isPublished || !raw.title) return null;
+        return {
+          title: String(raw.title).trim(),
+          description: String(raw.description || '').trim(),
+          language: String(raw.language || 'Programming').trim(),
+          fileUrl: String(raw.fileUrl || '').trim()
+        };
+      })
+      .filter(Boolean);
+
+    const affiliateProducts = productDocs
+      .map((doc) => {
+        const raw = {};
+        for (const [k, v] of Object.entries(doc.fields || {})) raw[k] = parseFirestoreValue(v);
+        if (!raw.isPublished || !raw.name) return null;
+        return {
+          name: String(raw.name).trim(),
+          category: String(raw.category || 'Developer Tools').trim(),
+          description: String(raw.description || '').trim(),
+          specifications: String(raw.specifications || '').trim(),
+          suitableAudience: String(raw.suitableAudience || '').trim(),
+          advantages: String(raw.advantages || '').trim(),
+          limitations: String(raw.limitations || '').trim(),
+          affiliateUrl: String(raw.affiliateUrl || '').trim(),
+          disclosureStatus: Boolean(raw.disclosureStatus ?? true)
+        };
+      })
+      .filter(Boolean);
+
+    return {
+      codingNotes,
+      affiliateProducts,
+      siteSettings: empty.siteSettings
+    };
+  } catch {
+    return empty;
+  }
 }
 
 /**
@@ -657,6 +783,9 @@ export function validateSitemapXml(
     if (!loc.startsWith(`${cleanOrigin}/`) && loc !== `${cleanOrigin}/`) {
       errors.push(`Non-canonical or off-origin <loc>: ${loc}`);
     }
+    if (!loc.endsWith('/')) {
+      errors.push(`Sitemap <loc> missing GitHub Pages trailing slash: ${loc}`);
+    }
     if (seenLocs.has(loc)) {
       errors.push(`Duplicate <loc> detected: ${loc}`);
     }
@@ -686,7 +815,7 @@ export function validateSitemapXml(
   }
 
   for (const slug of expectedArticleSlugs) {
-    const expectedLoc = `${cleanOrigin}/news/${slug}`;
+    const expectedLoc = toCanonicalUrl(`/news/${slug}`, cleanOrigin);
     if (!seenLocs.has(expectedLoc)) {
       errors.push(`Published news article missing from sitemap: ${expectedLoc}`);
     }
@@ -746,7 +875,7 @@ export function buildSitemapXml({
   };
 
   for (const def of STATIC_ROUTE_DEFS) {
-    const loc = def.route ? `${cleanOrigin}/${def.route}` : `${cleanOrigin}/`;
+    const loc = def.route ? toCanonicalUrl(`/${def.route}`, cleanOrigin) : `${cleanOrigin}/`;
     pushEntry({
       loc,
       lastmod: buildDate,
@@ -757,7 +886,7 @@ export function buildSitemapXml({
 
   for (const guide of LEARN_ROUTE_DEFS) {
     pushEntry({
-      loc: `${cleanOrigin}/learn/${guide.slug}`,
+      loc: toCanonicalUrl(`/learn/${guide.slug}`, cleanOrigin),
       lastmod: buildDate,
       changefreq: 'weekly',
       priority: '0.8'
@@ -769,7 +898,7 @@ export function buildSitemapXml({
     const slug = String(article.slug || '').trim();
     if (!slug || !SAFE_SLUG_PATTERN.test(slug)) continue;
     pushEntry({
-      loc: `${cleanOrigin}/news/${slug}`,
+      loc: toCanonicalUrl(`/news/${slug}`, cleanOrigin),
       lastmod: toSitemapDate(article.updatedAt || article.publishedAt, buildDate),
       changefreq: 'weekly',
       priority: '0.8'
@@ -936,11 +1065,11 @@ function renderNavHeaderHtml() {
   return `<header style="border-bottom:1px solid rgba(255,255,255,0.08);padding:16px 24px">
         <nav aria-label="Main navigation">
           <a href="/">Short Study</a> ·
-          <a href="/coding-notes">Coding Notes</a> ·
-          <a href="/news">News</a> ·
-          <a href="/affiliate-products">Affiliate Products</a> ·
-          <a href="/about">About Us</a> ·
-          <a href="/contact">Contact Us</a>
+          <a href="/coding-notes/">Coding Notes</a> ·
+          <a href="/news/">News</a> ·
+          <a href="/affiliate-products/">Affiliate Products</a> ·
+          <a href="/about/">About Us</a> ·
+          <a href="/contact/">Contact Us</a>
         </nav>
       </header>`;
 }
@@ -948,8 +1077,8 @@ function renderNavHeaderHtml() {
 function renderFooterFallbackHtml() {
   return `<footer style="border-top:1px solid rgba(255,255,255,0.08);padding:24px;margin-top:48px">
         <nav aria-label="Footer navigation">
-          <p><strong>Explore:</strong> <a href="/coding-notes">Coding Notes</a> · <a href="/news">Short Study News</a> · <a href="/affiliate-products">Affiliate Products</a> · <a href="/learn/python-programming">Python Guide</a> · <a href="/learn/web-development">Web Development</a> · <a href="/learn/computer-science-fundamentals">CS Fundamentals</a></p>
-          <p><strong>Information:</strong> <a href="/about">About Us</a> · <a href="/contact">Contact Us</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms and Conditions</a> · <a href="/disclaimer">Disclaimer</a> · <a href="/affiliate-disclosure">Affiliate Disclosure</a> · <a href="/cookie-policy">Cookie Policy</a></p>
+          <p><strong>Explore:</strong> <a href="/coding-notes/">Coding Notes</a> · <a href="/news/">Short Study News</a> · <a href="/affiliate-products/">Affiliate Products</a> · <a href="/learn/python-programming/">Python Guide</a> · <a href="/learn/web-development/">Web Development</a> · <a href="/learn/computer-science-fundamentals/">CS Fundamentals</a></p>
+          <p><strong>Information:</strong> <a href="/about/">About Us</a> · <a href="/contact/">Contact Us</a> · <a href="/privacy-policy/">Privacy Policy</a> · <a href="/terms-and-conditions/">Terms and Conditions</a> · <a href="/disclaimer/">Disclaimer</a> · <a href="/affiliate-disclosure/">Affiliate Disclosure</a> · <a href="/cookie-policy/">Cookie Policy</a></p>
         </nav>
         <p>© ${new Date().getFullYear()} Short Study · <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a> · <a href="${INSTAGRAM_URL}" rel="noopener noreferrer">Instagram (${INSTAGRAM_HANDLE})</a></p>
       </footer>`;
@@ -972,16 +1101,16 @@ function renderHomeStaticMainHtml(publishedArticles) {
             .slice(0, 6)
             .map(
               (a) =>
-                `<li><a href="/news/${escapeHtml(a.slug)}">${escapeHtml(a.title)}</a> (${escapeHtml(
+                `<li><a href="/news/${escapeHtml(a.slug)}/">${escapeHtml(a.title)}</a> (${escapeHtml(
                   a.category
                 )}) — ${escapeHtml(a.excerpt)}</li>`
             )
             .join('')}</ul>
-          <p><a href="/news">Browse all Short Study News articles</a></p>
+          <p><a href="/news/">Browse all Short Study News articles</a></p>
         </section>`
       : `<section>
           <h2>Short Study News</h2>
-          <p>Read verified reporting on programming languages, artificial intelligence, cybersecurity, web engineering, and developer tooling on <a href="/news">Short Study News</a>.</p>
+          <p>Read verified reporting on programming languages, artificial intelligence, cybersecurity, web engineering, and developer tooling on <a href="/news/">Short Study News</a>.</p>
         </section>`;
 
   return `${renderNavHeaderHtml()}
@@ -989,8 +1118,8 @@ function renderHomeStaticMainHtml(publishedArticles) {
         <section>
           <p>Structured Programming &amp; Computer Science Education</p>
           <h1>Learn to Code. Build Your Future.</h1>
-          <p>Explore original programming notes, computer science concepts, practical learning resources, technology news, and carefully selected technology products — all in one place.</p>
-          <p><a href="/coding-notes">Explore Coding Notes</a> · <a href="/news">Read Tech News</a> · <a href="/affiliate-products">Browse Study Gear</a></p>
+          <p>Explore programming notes, computer science concepts, practical learning resources, technology news, and carefully selected technology products — all in one place.</p>
+          <p><a href="/coding-notes/">Explore Coding Notes</a> · <a href="/news/">Read Tech News</a> · <a href="/affiliate-products/">Browse Study Gear</a></p>
         </section>
         <section>
           <h2>Built for Clarity, Technical Accuracy, and Steady Progress</h2>
@@ -1000,21 +1129,21 @@ function renderHomeStaticMainHtml(publishedArticles) {
         <section>
           <h2>Programming Languages &amp; Core Tracks</h2>
           <ul>
-            <li><a href="/coding-notes?category=Python">Python</a> — Variables, functions, data structures, OOP, and file handling.</li>
-            <li><a href="/coding-notes?category=C%20Programming">C Programming</a> — Memory layout, arrays, functions, pointers, and structures.</li>
-            <li><a href="/coding-notes?category=C%2B%2B">C++</a> — Classes, constructors, RAII, inheritance, and polymorphism.</li>
-            <li><a href="/coding-notes?category=JavaScript">JavaScript</a> — Modern ES syntax, asynchronous patterns, and DOM safety.</li>
-            <li><a href="/coding-notes?category=Web%20Development">HTML &amp; CSS</a> — Semantic markup, Flexbox, CSS Grid, and responsive layouts.</li>
-            <li><a href="/coding-notes?category=SQL">SQL &amp; Databases</a> — Relational modeling, normalization, and structured queries.</li>
-            <li><a href="/coding-notes?category=Data%20Structures%20and%20Algorithms">Data Structures and Algorithms</a> — Complexity analysis, trees, graphs, sorting, and searching.</li>
-            <li><a href="/coding-notes?category=Computer%20Science%20Fundamentals">Computer Science Fundamentals</a> — Operating systems, networking protocols, and software engineering.</li>
+            <li><a href="/coding-notes/?category=Python">Python</a> — Variables, functions, data structures, OOP, and file handling.</li>
+            <li><a href="/coding-notes/?category=C%20Programming">C Programming</a> — Memory layout, arrays, functions, pointers, and structures.</li>
+            <li><a href="/coding-notes/?category=C%2B%2B">C++</a> — Classes, constructors, RAII, inheritance, and polymorphism.</li>
+            <li><a href="/coding-notes/?category=JavaScript">JavaScript</a> — Modern ES syntax, asynchronous patterns, and DOM safety.</li>
+            <li><a href="/coding-notes/?category=Web%20Development">HTML &amp; CSS</a> — Semantic markup, Flexbox, CSS Grid, and responsive layouts.</li>
+            <li><a href="/coding-notes/?category=SQL">SQL &amp; Databases</a> — Relational modeling, normalization, and structured queries.</li>
+            <li><a href="/coding-notes/?category=Data%20Structures%20and%20Algorithms">Data Structures and Algorithms</a> — Complexity analysis, trees, graphs, sorting, and searching.</li>
+            <li><a href="/coding-notes/?category=Computer%20Science%20Fundamentals">Computer Science Fundamentals</a> — Operating systems, networking protocols, and software engineering.</li>
           </ul>
         </section>
         <section>
           <h2>Original Programming Study Guides</h2>
           <ul>${CURRICULUM_MODULES.map(
             (mod) =>
-              `<li><a href="/learn/${escapeHtml(mod.slug)}">${escapeHtml(mod.title)}</a> — ${escapeHtml(
+              `<li><a href="/learn/${escapeHtml(mod.slug)}/">${escapeHtml(mod.title)}</a> — ${escapeHtml(
                 mod.shortSummary
               )}</li>`
           ).join('')}</ul>
@@ -1022,7 +1151,7 @@ function renderHomeStaticMainHtml(publishedArticles) {
         ${latestNewsHtml}
         <section>
           <h2>Recommended Tech &amp; Study Gear</h2>
-          <p>Browse keyboards, laptops, audio equipment, storage devices, and developer accessories with specifications, advantages, limitations, and explicit affiliate disclosures on our <a href="/affiliate-products">Affiliate Products</a> page. Learn how links are disclosed in our <a href="/affiliate-disclosure">Affiliate Disclosure</a>.</p>
+          <p>Browse keyboards, laptops, audio equipment, storage devices, and developer accessories with specifications, advantages, limitations, and explicit affiliate disclosures on our <a href="/affiliate-products/">Affiliate Products</a> page. Learn how links are disclosed in our <a href="/affiliate-disclosure/">Affiliate Disclosure</a>.</p>
         </section>
         <section>
           <h2>Frequently Asked Questions</h2>
@@ -1033,22 +1162,50 @@ function renderHomeStaticMainHtml(publishedArticles) {
           <h3>How does Short Study select recommended technology products?</h3>
           <p>Our Affiliate Products section highlights practical hardware and tools relevant to programming students and developers, noting key specifications, suitable audiences, advantages, and limitations alongside transparent affiliate disclosures.</p>
           <h3>Can I request a specific programming topic or report a technical correction?</h3>
-          <p>Yes. Use the <a href="/contact">Contact Us</a> page or email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a> to suggest new study guides or flag any technical improvement.</p>
+          <p>Yes. Use the <a href="/contact/">Contact Us</a> page or email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a> to suggest new study guides or flag any technical improvement.</p>
         </section>
         <section>
           <h2>Educational Disclaimer</h2>
-          <p>All programming notes, syntax examples, and computer science tutorials on Short Study are published strictly for educational reference. See our full <a href="/disclaimer">Disclaimer</a>.</p>
+          <p>All programming notes, syntax examples, and computer science tutorials on Short Study are published strictly for educational reference. See our full <a href="/disclaimer/">Disclaimer</a>.</p>
         </section>
       </main>
       ${renderFooterFallbackHtml()}`;
 }
 
-function renderCodingNotesStaticMainHtml() {
+function renderCodingNotesStaticMainHtml(codingNotes = []) {
+  const formatCatalogSummary = (raw) =>
+    String(raw || '')
+      .replace(/^#{1,6}\s+/gm, '')
+      .replace(/\*\*(.+?)\*\*/g, '$1')
+      .replace(/\*(.+?)\*/g, '$1')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+
+  const publishedNotesSection =
+    codingNotes.length > 0
+      ? `<section>
+          <h2>Published Coding Notes PDFs (${codingNotes.length})</h2>
+          <ul>${codingNotes
+            .map((note) => {
+              const safeUrl = isSafeHttpOrSiteUrl(note.fileUrl) ? note.fileUrl : '';
+              return `<li><article><h3>${escapeHtml(note.title)}</h3><p>${escapeHtml(
+                note.language
+              )}</p><p>${escapeHtml(formatCatalogSummary(note.description))}</p>${
+                safeUrl
+                  ? `<p><a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">Open PDF Resource</a></p>`
+                  : ''
+              }</article></li>`;
+            })
+            .join('')}</ul>
+        </section>`
+      : '';
+
   return `${renderNavHeaderHtml()}
       <main id="main-content" style="max-width:960px;margin:0 auto;padding:32px 24px">
         ${renderBreadcrumbsHtml([{ label: 'Home', to: '/' }, { label: 'Coding Notes' }])}
         <h1>Coding Notes Library</h1>
         <p>Open concise programming PDFs directly in your browser or download them for offline revision across core programming languages and computer science subjects.</p>
+        ${publishedNotesSection}
         <section>
           <h2>How to Use Short Study PDFs</h2>
           <ol>
@@ -1061,7 +1218,7 @@ function renderCodingNotesStaticMainHtml() {
           <h2>Supported Subjects &amp; Categories</h2>
           <ul>${CODING_SUBJECTS.map(
             (cat) =>
-              `<li><a href="/coding-notes?category=${encodeURIComponent(cat)}">${escapeHtml(
+              `<li><a href="/coding-notes/?category=${encodeURIComponent(cat)}">${escapeHtml(
                 cat
               )}</a></li>`
           ).join('')}</ul>
@@ -1071,7 +1228,7 @@ function renderCodingNotesStaticMainHtml() {
           <p>Read structured lessons with annotated code snippets, expected outputs, common mistakes, and practice exercises directly in your browser:</p>
           <ul>${CURRICULUM_MODULES.map(
             (mod) =>
-              `<li><a href="/learn/${escapeHtml(mod.slug)}">${escapeHtml(mod.title)}</a> (${escapeHtml(
+              `<li><a href="/learn/${escapeHtml(mod.slug)}/">${escapeHtml(mod.title)}</a> (${escapeHtml(
                 mod.category
               )} · ${mod.topics.length} lessons) — ${escapeHtml(mod.shortSummary)}</li>`
           ).join('')}</ul>
@@ -1089,7 +1246,7 @@ function renderNewsStaticMainHtml(publishedArticles) {
             .slice(0, 50)
             .map(
               (a) =>
-                `<li><article><h3><a href="/news/${escapeHtml(a.slug)}">${escapeHtml(
+                `<li><article><h3><a href="/news/${escapeHtml(a.slug)}/">${escapeHtml(
                   a.title
                 )}</a></h3><p>${escapeHtml(a.category)} · By ${escapeHtml(a.author)} · ${escapeHtml(
                   String(a.publishedAt || '').slice(0, 10)
@@ -1114,19 +1271,64 @@ function renderNewsStaticMainHtml(publishedArticles) {
           <h2>News Topics</h2>
           <ul>${NEWS_CATEGORIES_LIST.map(
             (cat) =>
-              `<li><a href="/news?category=${encodeURIComponent(cat)}">${escapeHtml(cat)}</a></li>`
+              `<li><a href="/news/?category=${encodeURIComponent(cat)}">${escapeHtml(cat)}</a></li>`
           ).join('')}</ul>
         </section>
         ${articlesHtml}
         <section>
           <h2>Related Learning Resources</h2>
-          <p>Looking for foundational reference material alongside technology news? Explore our <a href="/coding-notes">Coding Notes PDF library</a> and <a href="/learn/computer-science-fundamentals">Computer Science Core Guide</a>.</p>
+          <p>Looking for foundational reference material alongside technology news? Explore our <a href="/coding-notes/">Coding Notes PDF library</a> and <a href="/learn/computer-science-fundamentals/">Computer Science Core Guide</a>.</p>
         </section>
       </main>
       ${renderFooterFallbackHtml()}`;
 }
 
-function renderAffiliateProductsStaticMainHtml() {
+function renderAffiliateProductsStaticMainHtml(affiliateProducts = []) {
+  const cleanMarkdownSummary = (raw) =>
+    String(raw || '')
+      .replace(/^#{1,6}\s+/gm, '')
+      .replace(/\*\*(.+?)\*\*/g, '$1')
+      .replace(/\*(.+?)\*/g, '$1')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+
+  const productsSection =
+    affiliateProducts.length > 0
+      ? `<section>
+          <h2>Curated Hardware &amp; Study Tools (${affiliateProducts.length})</h2>
+          <ul>${affiliateProducts
+            .map((product) => {
+              const safeUrl = isSafeHttpOrSiteUrl(product.affiliateUrl) ? product.affiliateUrl : '';
+              return `<li><article><h3>${escapeHtml(product.name)}</h3><p>${escapeHtml(
+                product.category
+              )}</p><p>${escapeHtml(cleanMarkdownSummary(product.description))}</p>${
+                product.specifications
+                  ? `<p><strong>Specifications:</strong> ${escapeHtml(product.specifications)}</p>`
+                  : ''
+              }${
+                product.suitableAudience
+                  ? `<p><strong>Suitable for:</strong> ${escapeHtml(product.suitableAudience)}</p>`
+                  : ''
+              }${
+                product.advantages
+                  ? `<p><strong>Advantages:</strong> ${escapeHtml(product.advantages)}</p>`
+                  : ''
+              }${
+                product.limitations
+                  ? `<p><strong>Limitations:</strong> ${escapeHtml(product.limitations)}</p>`
+                  : ''
+              }${
+                safeUrl
+                  ? `<p><a href="${escapeHtml(safeUrl)}" target="_blank" rel="sponsored nofollow noopener noreferrer">Visit Product</a> (${
+                      product.disclosureStatus ? 'Affiliate link' : 'External merchant link'
+                    })</p>`
+                  : ''
+              }</article></li>`;
+            })
+            .join('')}</ul>
+        </section>`
+      : '';
+
   return `${renderNavHeaderHtml()}
       <main id="main-content" style="max-width:960px;margin:0 auto;padding:32px 24px">
         ${renderBreadcrumbsHtml([{ label: 'Home', to: '/' }, { label: 'Affiliate Products' }])}
@@ -1134,8 +1336,9 @@ function renderAffiliateProductsStaticMainHtml() {
         <p>Practical hardware, developer tools, and study accessories selected for coding students and software engineers.</p>
         <aside aria-label="Affiliate disclosure" style="border:1px solid rgba(99,102,241,0.35);padding:16px;margin:20px 0">
           <h2>Affiliate Disclosure</h2>
-          <p>Short Study may earn a commission when you purchase products through outbound affiliate links featured on this page. This comes at no additional cost to you. Short Study does not manufacture these products or claim to independently lab-test every listed item; specifications reflect publicly available technical details and honest advantages alongside limitations. Read our full <a href="/affiliate-disclosure">Affiliate Disclosure</a>.</p>
+          <p>Short Study may earn a commission when you purchase products through outbound affiliate links featured on this page. This comes at no additional cost to you. Short Study does not manufacture these products or claim to independently lab-test every listed item; specifications reflect publicly available technical details and honest advantages alongside limitations. Read our full <a href="/affiliate-disclosure/">Affiliate Disclosure</a>.</p>
         </aside>
+        ${productsSection}
         <section>
           <h2>Selection Criteria &amp; Editorial Standards</h2>
           <p>Every product featured on Short Study is selected with coding students, self-taught programmers, and developers in mind. We emphasize ergonomic durability, Linux/macOS/Windows compatibility, battery longevity, and genuine study utility. We do not accept paid placements or publish unverified claims.</p>
@@ -1143,7 +1346,7 @@ function renderAffiliateProductsStaticMainHtml() {
         <section>
           <h2>Hardware &amp; Tool Categories</h2>
           <ul>${PRODUCT_CATEGORIES_LIST.map((cat) => `<li>${escapeHtml(cat)}</li>`).join('')}</ul>
-          <p>For questions about how we evaluate and disclose recommended gear, visit <a href="/about">About Short Study</a> or <a href="/contact">Contact Us</a>.</p>
+          <p>For questions about how we evaluate and disclose recommended gear, visit <a href="/about/">About Short Study</a> or <a href="/contact/">Contact Us</a>.</p>
         </section>
       </main>
       ${renderFooterFallbackHtml()}`;
@@ -1169,12 +1372,12 @@ function renderAboutStaticMainHtml() {
           <ul>
             <li><strong>Technical Accuracy:</strong> Topics pair verified syntax examples, expected output, line-by-line explanations, and common mistakes to avoid.</li>
             <li><strong>Accessible PDF Notes:</strong> Downloadable PDFs are categorized clearly by subject so learners can revise offline.</li>
-            <li><strong>Transparent Gear Curation:</strong> Outbound product links in <a href="/affiliate-products">Affiliate Products</a> include specifications, suitable audiences, advantages, limitations, and explicit <a href="/affiliate-disclosure">affiliate disclosures</a>.</li>
+            <li><strong>Transparent Gear Curation:</strong> Outbound product links in <a href="/affiliate-products/">Affiliate Products</a> include specifications, suitable audiences, advantages, limitations, and explicit <a href="/affiliate-disclosure/">affiliate disclosures</a>.</li>
           </ul>
         </section>
         <section>
           <h2>Reach Out</h2>
-          <p>Questions, topic requests, or technical feedback? Visit our <a href="/contact">Contact Us</a> page or email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
+          <p>Questions, topic requests, or technical feedback? Visit our <a href="/contact/">Contact Us</a> page or email <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
         </section>
       </main>
       ${renderFooterFallbackHtml()}`;
@@ -1243,7 +1446,7 @@ function renderLegalStaticMainHtml(route) {
         </section>
         <section>
           <h2>5. Data Retention &amp; Your Rights</h2>
-          <p>We retain contact form inquiries only as long as reasonably needed to address your question or maintain administrative records. Depending on your jurisdiction (including India, the EEA, and the UK), you may request access to, correction of, or deletion of personal information submitted to us, or update cookie consent preferences via the <a href="/cookie-policy">Cookie Policy</a>.</p>
+          <p>We retain contact form inquiries only as long as reasonably needed to address your question or maintain administrative records. Depending on your jurisdiction (including India, the EEA, and the UK), you may request access to, correction of, or deletion of personal information submitted to us, or update cookie consent preferences via the <a href="/cookie-policy/">Cookie Policy</a>.</p>
         </section>
         <section>
           <h2>6. Policy Updates &amp; Contact Information</h2>
@@ -1287,7 +1490,7 @@ function renderLegalStaticMainHtml(route) {
         </section>
         <section>
           <h2>External Content &amp; Product Information</h2>
-          <p>Product specifications and descriptions listed in our <a href="/affiliate-products">Affiliate Products</a> section reflect publicly available technical details at the time of publication and may change on vendor websites. Always verify exact specifications on the merchant&apos;s page prior to purchase.</p>
+          <p>Product specifications and descriptions listed in our <a href="/affiliate-products/">Affiliate Products</a> section reflect publicly available technical details at the time of publication and may change on vendor websites. Always verify exact specifications on the merchant&apos;s page prior to purchase.</p>
         </section>`;
   } else if (route === 'affiliate-disclosure') {
     body = `
@@ -1295,7 +1498,7 @@ function renderLegalStaticMainHtml(route) {
         ${effectiveDate}
         <section>
           <h2>Transparency Statement</h2>
-          <p>Short Study may earn a commission when you purchase products through certain outbound links featured on this website, including on the <a href="/affiliate-products">Affiliate Products</a> page. This comes at no additional cost to you.</p>
+          <p>Short Study may earn a commission when you purchase products through certain outbound links featured on this website, including on the <a href="/affiliate-products/">Affiliate Products</a> page. This comes at no additional cost to you.</p>
         </section>
         <section>
           <h2>Editorial Independence</h2>
@@ -1323,7 +1526,7 @@ function renderLegalStaticMainHtml(route) {
         </section>
         <section>
           <h2>3. Managing Your Preferences</h2>
-          <p>You can update or withdraw your consent preferences at any time using the Manage Cookie Preferences button in the website footer when JavaScript is enabled, or by clearing cookies directly in your browser settings. See also our <a href="/privacy-policy">Privacy Policy</a>.</p>
+          <p>You can update or withdraw your consent preferences at any time using the Manage Cookie Preferences button in the website footer when JavaScript is enabled, or by clearing cookies directly in your browser settings. See also our <a href="/privacy-policy/">Privacy Policy</a>.</p>
         </section>`;
   }
 
@@ -1338,11 +1541,13 @@ function renderLegalStaticMainHtml(route) {
       ${renderFooterFallbackHtml()}`;
 }
 
-function renderStaticRouteMainHtml(route, publishedArticles) {
+function renderStaticRouteMainHtml(route, publishedArticles, catalog = {}) {
   if (route === '') return renderHomeStaticMainHtml(publishedArticles);
-  if (route === 'coding-notes') return renderCodingNotesStaticMainHtml();
+  if (route === 'coding-notes') return renderCodingNotesStaticMainHtml(catalog.codingNotes || []);
   if (route === 'news') return renderNewsStaticMainHtml(publishedArticles);
-  if (route === 'affiliate-products') return renderAffiliateProductsStaticMainHtml();
+  if (route === 'affiliate-products') {
+    return renderAffiliateProductsStaticMainHtml(catalog.affiliateProducts || []);
+  }
   if (route === 'about') return renderAboutStaticMainHtml();
   if (route === 'contact') return renderContactStaticMainHtml();
   return renderLegalStaticMainHtml(route);
@@ -1404,7 +1609,7 @@ function renderLearnGuideStaticMainHtml(mod) {
         <article>
           ${renderBreadcrumbsHtml([
             { label: 'Home', to: '/' },
-            { label: 'Coding Notes', to: '/coding-notes' },
+            { label: 'Coding Notes', to: '/coding-notes/' },
             { label: mod.category }
           ])}
           <p>${escapeHtml(mod.category)}</p>
@@ -1419,13 +1624,13 @@ function renderLearnGuideStaticMainHtml(mod) {
           ${refsHtml}
           <section style="margin-top:32px">
             <h2>Related Learning Resources</h2>
-            <p><a href="/coding-notes?category=${encodeURIComponent(
+            <p><a href="/coding-notes/?category=${encodeURIComponent(
               mod.category
             )}">Check downloadable PDFs for ${escapeHtml(mod.category)}</a></p>
             <ul>${relatedGuides
               .map(
                 (other) =>
-                  `<li><a href="/learn/${escapeHtml(other.slug)}">${escapeHtml(
+                  `<li><a href="/learn/${escapeHtml(other.slug)}/">${escapeHtml(
                     other.title
                   )}</a> — ${escapeHtml(other.shortSummary)}</li>`
               )
@@ -1551,7 +1756,7 @@ function renderArticleFallbackMainHtml(article) {
       blocksHtml.push(`<pre><code>${escapeHtml(text)}</code></pre>`);
     } else if (block.type === 'callout' && text) {
       blocksHtml.push(
-        `<aside><h3>${escapeHtml(block.title || 'Key Note')}</h3><p>${renderInlineMarkdownSafe(text)}</p></aside>`
+        `<aside><p><strong>${escapeHtml(block.title || 'Key Note')}</strong></p><p>${renderInlineMarkdownSafe(text)}</p></aside>`
       );
     } else if (block.type === 'table') {
       const head =
@@ -1655,7 +1860,7 @@ function renderArticleFallbackMainHtml(article) {
         <article>
           ${renderBreadcrumbsHtml([
             { label: 'Home', to: '/' },
-            { label: 'Short Study News', to: '/news' },
+            { label: 'Short Study News', to: '/news/' },
             { label: article.title }
           ])}
           <p>${escapeHtml(article.category)} · ${article.readingTimeMinutes} min read</p>
@@ -1676,9 +1881,9 @@ function renderArticleFallbackMainHtml(article) {
           ${sourcesHtml}
           <section style="margin-top:32px">
             <h2>Explore More on Short Study</h2>
-            <p><a href="/news">Back to Short Study News</a> · <a href="/news?category=${encodeURIComponent(
+            <p><a href="/news/">Back to Short Study News</a> · <a href="/news/?category=${encodeURIComponent(
               article.category
-            )}">More in ${escapeHtml(article.category)}</a> · <a href="/coding-notes">Coding Notes Library</a></p>
+            )}">More in ${escapeHtml(article.category)}</a> · <a href="/coding-notes/">Coding Notes Library</a></p>
           </section>
         </article>
       </main>
@@ -1859,34 +2064,78 @@ export async function generateAllSeoArtifacts({
     }
   }
 
+  const catalog = isComplete
+    ? await fetchPublishedCatalogForStaticHtml(firebaseConfig, fetchImpl)
+    : { codingNotes: [], affiliateProducts: [] };
+
   let routesWritten = 0;
 
   // Render root and static pages with rich, route-specific static HTML
   for (const def of STATIC_ROUTE_DEFS) {
-    const canonicalUrl = def.route ? `${SITE_ORIGIN}/${def.route}` : `${SITE_ORIGIN}/`;
+    const canonicalUrl = def.route ? toCanonicalUrl(`/${def.route}`) : `${SITE_ORIGIN}/`;
 
     const structuredData =
       def.route === ''
-        ? {
-            '@context': 'https://schema.org',
-            '@type': 'WebSite',
-            name: 'Short Study',
-            url: `${SITE_ORIGIN}/`,
-            description: def.description,
-            publisher: {
-              '@type': 'Organization',
+        ? [
+            {
+              '@context': 'https://schema.org',
+              '@type': 'WebSite',
               name: 'Short Study',
               url: `${SITE_ORIGIN}/`,
-              email: CONTACT_EMAIL,
-              sameAs: [INSTAGRAM_URL]
+              description: def.description,
+              publisher: {
+                '@type': 'Organization',
+                name: 'Short Study',
+                url: `${SITE_ORIGIN}/`,
+                email: CONTACT_EMAIL,
+                sameAs: [INSTAGRAM_URL]
+              }
+            },
+            {
+              '@context': 'https://schema.org',
+              '@type': 'FAQPage',
+              mainEntity: [
+                {
+                  '@type': 'Question',
+                  name: 'Are the programming notes on Short Study free to read and download?',
+                  acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: 'Yes. All published coding notes and reference PDFs on Short Study are freely accessible to students, beginners, and developers without requiring registration or paywalls.'
+                  }
+                },
+                {
+                  '@type': 'Question',
+                  name: 'How are PDF coding notes organized and kept accurate?',
+                  acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: 'Every note is categorized by language or computer science subject, accompanied by clear explanations, verified syntax examples, and update timestamps.'
+                  }
+                },
+                {
+                  '@type': 'Question',
+                  name: 'How does Short Study select recommended technology products?',
+                  acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: 'Our Affiliate Products section highlights practical hardware and tools relevant to programming students and developers, noting key specifications, suitable audiences, advantages, and limitations alongside transparent affiliate disclosures.'
+                  }
+                },
+                {
+                  '@type': 'Question',
+                  name: 'Can I request a specific programming topic or report a technical correction?',
+                  acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: `Yes. Use the Contact Us page or email ${CONTACT_EMAIL} to suggest new study guides or flag any technical improvement.`
+                  }
+                }
+              ]
             }
-          }
-        : def.route === 'news'
+          ]
+        : def.route === 'news' || def.route === 'coding-notes' || def.route === 'affiliate-products'
         ? [
             {
               '@context': 'https://schema.org',
               '@type': 'CollectionPage',
-              name: 'Short Study News',
+              name: def.h1,
               description: def.description,
               url: canonicalUrl
             },
@@ -1899,22 +2148,37 @@ export async function generateAllSeoArtifacts({
               ]
             }
           ]
-        : {
-            '@context': 'https://schema.org',
-            '@type': 'BreadcrumbList',
-            itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
-              { '@type': 'ListItem', position: 2, name: def.h1, item: canonicalUrl }
-            ]
-          };
+        : [
+            {
+              '@context': 'https://schema.org',
+              '@type':
+                def.route === 'about'
+                  ? 'AboutPage'
+                  : def.route === 'contact'
+                  ? 'ContactPage'
+                  : 'WebPage',
+              name: def.h1,
+              description: def.description,
+              url: canonicalUrl
+            },
+            {
+              '@context': 'https://schema.org',
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
+                { '@type': 'ListItem', position: 2, name: def.h1, item: canonicalUrl }
+              ]
+            }
+          ];
 
     const html = renderStaticRouteHtml({
       baseHtml: rawBaseHtml,
       canonicalUrl,
       title: def.title,
       description: def.description,
+      robots: 'index, follow',
       structuredData,
-      mainFallbackHtml: renderStaticRouteMainHtml(def.route, publishedArticles)
+      mainFallbackHtml: renderStaticRouteMainHtml(def.route, publishedArticles, catalog)
     });
 
     if (def.route === '') {
@@ -1929,25 +2193,26 @@ export async function generateAllSeoArtifacts({
 
   // Render full educational HTML for all curriculum guides
   for (const mod of CURRICULUM_MODULES) {
-    const canonicalUrl = `${SITE_ORIGIN}/learn/${mod.slug}`;
+    const canonicalUrl = toCanonicalUrl(`/learn/${mod.slug}`);
     const html = renderStaticRouteHtml({
       baseHtml: rawBaseHtml,
       canonicalUrl,
       title: `${mod.title} – Short Study`,
       description: mod.shortSummary,
+      robots: 'index, follow',
       ogType: 'article',
       structuredData: [
         {
           '@context': 'https://schema.org',
-          '@type': 'Article',
+          '@type': 'TechArticle',
           headline: mod.title,
           description: mod.shortSummary,
           mainEntityOfPage: canonicalUrl,
-          author: { '@type': 'Organization', name: 'Short Study', url: SITE_ORIGIN },
+          author: { '@type': 'Organization', name: 'Short Study', url: `${SITE_ORIGIN}/` },
           publisher: {
             '@type': 'Organization',
             name: 'Short Study',
-            url: SITE_ORIGIN,
+            url: `${SITE_ORIGIN}/`,
             logo: { '@type': 'ImageObject', url: `${SITE_ORIGIN}${DEFAULT_LOGO_URL}` }
           }
         },
@@ -1956,7 +2221,7 @@ export async function generateAllSeoArtifacts({
           '@type': 'BreadcrumbList',
           itemListElement: [
             { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
-            { '@type': 'ListItem', position: 2, name: 'Coding Notes', item: `${SITE_ORIGIN}/coding-notes` },
+            { '@type': 'ListItem', position: 2, name: 'Coding Notes', item: toCanonicalUrl('/coding-notes') },
             { '@type': 'ListItem', position: 3, name: mod.category, item: canonicalUrl }
           ]
         }
@@ -1972,12 +2237,14 @@ export async function generateAllSeoArtifacts({
 
   // Render every published news article statically
   for (const article of publishedArticles) {
-    const canonicalUrl = `${SITE_ORIGIN}/news/${article.slug}`;
+    const canonicalUrl = toCanonicalUrl(`/news/${article.slug}`);
+    const authorIsOrg = /\b(editorial|desk|team|short study|newsroom)\b|\//i.test(article.author);
     const html = renderStaticRouteHtml({
       baseHtml: rawBaseHtml,
       canonicalUrl,
       title: article.seo.title,
       description: article.seo.description,
+      robots: 'index, follow',
       ogType: 'article',
       ogImage: article.seo.socialImage,
       publishedTime: article.publishedAt,
@@ -1993,11 +2260,14 @@ export async function generateAllSeoArtifacts({
           image: [article.seo.socialImage],
           datePublished: article.publishedAt,
           dateModified: article.updatedAt,
-          author: { '@type': 'Person', name: article.author },
+          author: {
+            '@type': authorIsOrg ? 'Organization' : 'Person',
+            name: article.author
+          },
           publisher: {
             '@type': 'Organization',
             name: 'Short Study',
-            url: SITE_ORIGIN,
+            url: `${SITE_ORIGIN}/`,
             logo: {
               '@type': 'ImageObject',
               url: `${SITE_ORIGIN}${DEFAULT_LOGO_URL}`
@@ -2015,7 +2285,7 @@ export async function generateAllSeoArtifacts({
           '@type': 'BreadcrumbList',
           itemListElement: [
             { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
-            { '@type': 'ListItem', position: 2, name: 'Short Study News', item: `${SITE_ORIGIN}/news` },
+            { '@type': 'ListItem', position: 2, name: 'Short Study News', item: toCanonicalUrl('/news') },
             { '@type': 'ListItem', position: 3, name: article.title, item: canonicalUrl }
           ]
         }
@@ -2029,8 +2299,19 @@ export async function generateAllSeoArtifacts({
     routesWritten += 1;
   }
 
+  // Hygiene: Strip workspace Paste_* debug logs and unreferenced screenshots from deployed buildDir/assets/aistudio
+  const builtAiStudioAssets = path.resolve(buildDir, 'assets', 'aistudio');
+  if (fs.existsSync(builtAiStudioAssets)) {
+    const keepFiles = new Set(['Minimal_Blue_Coding_Symbol_97742d69.png', 'logo-64.png']);
+    for (const entry of fs.readdirSync(builtAiStudioAssets)) {
+      if (entry.startsWith('Paste_') || !keepFiles.has(entry)) {
+        fs.rmSync(path.resolve(builtAiStudioAssets, entry), { force: true, recursive: true });
+      }
+    }
+  }
+
   console.log(
-    `[SEO BUILD] STATUS=${seoStatus} pages=${fetchResult.pagesFetched || 0} publishedNews=${publishedArticles.length} staticRoutes=${routesWritten} preservedCache=${preservedCacheUsed}${
+    `[SEO BUILD] STATUS=${seoStatus} pages=${fetchResult.pagesFetched || 0} publishedNews=${publishedArticles.length} codingNotes=${catalog.codingNotes.length} products=${catalog.affiliateProducts.length} staticRoutes=${routesWritten} preservedCache=${preservedCacheUsed}${
       fetchResult.reason ? ` reason="${fetchResult.reason}"` : ''
     }`
   );

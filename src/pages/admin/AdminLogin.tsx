@@ -4,7 +4,7 @@ import { LogOut, ShieldAlert } from 'lucide-react';
 import { SeoHead } from '../../components/SeoHead';
 import { useAppContext } from '../../context/AppContext';
 import { AUTHORIZED_ADMIN_EMAIL, auth, googleProvider } from '../../lib/firebase';
-import { DEFAULT_LOGO_URL, resolvePublicAssetUrl } from '../../types';
+import { resolveBrandUiLogoUrl } from '../../types';
 
 export function AdminLogin() {
   const { user, isAdmin, logout, settings } = useAppContext();
@@ -60,8 +60,10 @@ export function AdminLogin() {
           <div className="space-y-3">
             <div className="flex items-center gap-3">
               <img
-                src={resolvePublicAssetUrl(settings.logoUrl || DEFAULT_LOGO_URL)}
+                src={resolveBrandUiLogoUrl(settings.logoUrl)}
                 alt={settings.siteName}
+                width={40}
+                height={40}
                 referrerPolicy="no-referrer"
                 className="h-10 w-10 rounded-lg object-cover ring-1 ring-white/15"
               />

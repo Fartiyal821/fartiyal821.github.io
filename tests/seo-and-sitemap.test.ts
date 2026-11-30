@@ -127,8 +127,8 @@ test('buildSitemapXml uses official sitemaps.org namespace, excludes drafts/sche
   assert.ok(xml.includes('xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'));
   assert.ok(!xml.includes('sitemaps.com'));
   assert.ok(xml.includes('<loc>https://fartiyal821.github.io/</loc>'));
-  assert.ok(xml.includes('<loc>https://fartiyal821.github.io/learn/python-programming</loc>'));
-  assert.ok(xml.includes('<loc>https://fartiyal821.github.io/news/published-release-notes</loc>'));
+  assert.ok(xml.includes('<loc>https://fartiyal821.github.io/learn/python-programming/</loc>'));
+  assert.ok(xml.includes('<loc>https://fartiyal821.github.io/news/published-release-notes/</loc>'));
   assert.equal(xml.match(/published-release-notes/g)?.length, 1);
   assert.ok(!xml.includes('secret-draft-post'));
   assert.ok(!xml.includes('future-scheduled-post'));
@@ -168,7 +168,7 @@ test('validateSitemapXml rejects sitemaps.com namespace, duplicate locs, off-ori
       validateSitemapXml(
         validXml.replace(
           '</urlset>',
-          '  <url><loc>https://fartiyal821.github.io/news</loc><lastmod>2026-11-29</lastmod></url>\n</urlset>'
+          '  <url><loc>https://fartiyal821.github.io/news/</loc><lastmod>2026-11-29</lastmod></url>\n</urlset>'
         )
       ),
     /Duplicate <loc>/i
@@ -177,7 +177,15 @@ test('validateSitemapXml rejects sitemaps.com namespace, duplicate locs, off-ori
   assert.throws(
     () =>
       validateSitemapXml(
-        validXml.replace('https://fartiyal821.github.io/about', 'http://evil.example.com/about')
+        validXml.replace('https://fartiyal821.github.io/about/', 'https://fartiyal821.github.io/about')
+      ),
+    /missing GitHub Pages trailing slash/i
+  );
+
+  assert.throws(
+    () =>
+      validateSitemapXml(
+        validXml.replace('https://fartiyal821.github.io/about/', 'http://evil.example.com/about/')
       ),
     /Non-canonical or off-origin/i
   );
@@ -187,7 +195,7 @@ test('validateSitemapXml rejects sitemaps.com namespace, duplicate locs, off-ori
       validateSitemapXml(
         validXml.replace(
           '</urlset>',
-          '  <url><loc>https://fartiyal821.github.io/admin</loc><lastmod>2026-11-29</lastmod></url>\n</urlset>'
+          '  <url><loc>https://fartiyal821.github.io/admin/</loc><lastmod>2026-11-29</lastmod></url>\n</urlset>'
         )
       ),
     /Private or error URL/i
@@ -424,7 +432,7 @@ test('renderStaticRouteHtml enforces single canonical, absolute social image, XS
 
   const rendered = renderStaticRouteHtml({
     baseHtml,
-    canonicalUrl: 'https://fartiyal821.github.io/news/test-slug',
+    canonicalUrl: 'https://fartiyal821.github.io/news/test-slug/',
     title: 'Test Title </script> & More',
     description: 'Article description',
     ogType: 'article',
@@ -437,7 +445,7 @@ test('renderStaticRouteHtml enforces single canonical, absolute social image, XS
   });
 
   assert.equal(rendered.match(/rel="canonical"/g)?.length, 1);
-  assert.ok(rendered.includes('href="https://fartiyal821.github.io/news/test-slug"'));
+  assert.ok(rendered.includes('href="https://fartiyal821.github.io/news/test-slug/"'));
   assert.ok(rendered.includes('content="https://fartiyal821.github.io/assets/aistudio/cover.png"'));
   assert.ok(rendered.includes('<meta property="article:published_time" content="2026-11-29T01:00:00Z" />'));
   assert.ok(!rendered.includes('</script><script>alert(1)'));

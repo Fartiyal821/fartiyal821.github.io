@@ -53,6 +53,7 @@ import {
   CODING_CATEGORIES,
   DEFAULT_LOGO_URL,
   PRODUCT_CATEGORIES,
+  resolveBrandUiLogoUrl,
   resolvePublicAssetUrl,
   type AffiliateProduct,
   type CodingCategory,
@@ -503,8 +504,10 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
             <div className="h-14 sm:h-16 px-4 sm:px-5 flex items-center justify-between gap-2.5 border-b border-white/[0.08]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
-                  src={resolvePublicAssetUrl(settings.logoUrl || DEFAULT_LOGO_URL)}
+                  src={resolveBrandUiLogoUrl(settings.logoUrl)}
                   alt={settings.siteName}
+                  width={28}
+                  height={28}
                   referrerPolicy="no-referrer"
                   className="h-7 w-7 rounded-md object-cover ring-1 ring-white/15 shrink-0"
                 />

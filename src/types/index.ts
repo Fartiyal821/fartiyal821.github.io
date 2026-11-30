@@ -332,6 +332,7 @@ export const DEFAULT_AUTOMATION_SETTINGS: NewsAutomationSettings = {
 export const SITE_ORIGIN = 'https://fartiyal821.github.io';
 
 export const DEFAULT_LOGO_URL = '/assets/aistudio/Minimal_Blue_Coding_Symbol_97742d69.png';
+export const DEFAULT_UI_LOGO_URL = '/assets/aistudio/logo-64.png';
 
 export function resolvePublicAssetUrl(url: string): string {
   if (!url) return url;
@@ -343,12 +344,46 @@ export function resolvePublicAssetUrl(url: string): string {
   return url;
 }
 
+export function resolveBrandUiLogoUrl(logoUrl?: string): string {
+  const trimmed = (logoUrl || '').trim();
+  if (!trimmed || trimmed === DEFAULT_LOGO_URL) {
+    return resolvePublicAssetUrl(DEFAULT_UI_LOGO_URL);
+  }
+  return resolvePublicAssetUrl(trimmed);
+}
+
 export function toAbsoluteSiteUrl(pathOrUrl: string): string {
   const trimmed = (pathOrUrl || '').trim();
-  if (!trimmed) return SITE_ORIGIN;
+  if (!trimmed) return `${SITE_ORIGIN}/`;
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
   const normalizedPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
   return `${SITE_ORIGIN}${normalizedPath}`;
+}
+
+/**
+ * Produces canonical GitHub Pages URLs matching directory-backed 200 OK responses:
+ * - Root: https://fartiyal821.github.io/
+ * - Routes: https://fartiyal821.github.io/news/ (trailing slash, no query/hash)
+ */
+export function toCanonicalSiteUrl(pathOrUrl: string): string {
+  const raw = (pathOrUrl || '').trim();
+  if (!raw || raw === '/') return `${SITE_ORIGIN}/`;
+
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      const origin = `${parsed.protocol}//${parsed.host}`;
+      const cleanPath = parsed.pathname.replace(/\/+$/, '');
+      return cleanPath ? `${origin}${cleanPath}/` : `${origin}/`;
+    } catch {
+      return `${SITE_ORIGIN}/`;
+    }
+  }
+
+  const withoutQuery = raw.split(/[?#]/)[0] || '/';
+  const normalized = withoutQuery.startsWith('/') ? withoutQuery : `/${withoutQuery}`;
+  const cleanPath = normalized.replace(/\/+$/, '');
+  return cleanPath ? `${SITE_ORIGIN}${cleanPath}/` : `${SITE_ORIGIN}/`;
 }
 
 export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {

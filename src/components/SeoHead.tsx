@@ -3,9 +3,10 @@ import { useLocation } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import {
   DEFAULT_LOGO_URL,
-  SITE_ORIGIN,
+  resolveBrandUiLogoUrl,
   resolvePublicAssetUrl,
-  toAbsoluteSiteUrl
+  toAbsoluteSiteUrl,
+  toCanonicalSiteUrl
 } from '../types';
 
 interface SeoHeadProps {
@@ -65,26 +66,28 @@ export function SeoHead({
 }: SeoHeadProps) {
   const location = useLocation();
   const { settings } = useAppContext();
-  const logoHref = resolvePublicAssetUrl(settings.logoUrl || DEFAULT_LOGO_URL);
+  const iconHref = resolveBrandUiLogoUrl(settings.logoUrl);
+  const appleIconHref = resolvePublicAssetUrl(settings.logoUrl || DEFAULT_LOGO_URL);
 
   useEffect(() => {
     document.title = title;
-    const cleanPath = location.pathname === '/' ? '/' : location.pathname.replace(/\/+$/, '');
-    const canonicalUrl = canonicalOverride || `${SITE_ORIGIN}${cleanPath}`;
+    const canonicalUrl = toCanonicalSiteUrl(canonicalOverride || location.pathname);
     const rawSocialImage = ogImage || settings.logoUrl || DEFAULT_LOGO_URL;
     const absoluteImageUrl = toAbsoluteSiteUrl(rawSocialImage);
 
-    upsertLink('icon', logoHref, 'image/png');
-    upsertLink('shortcut icon', logoHref, 'image/png');
-    upsertLink('apple-touch-icon', logoHref);
+    upsertLink('icon', iconHref, 'image/png');
+    upsertLink('shortcut icon', iconHref, 'image/png');
+    upsertLink('apple-touch-icon', appleIconHref);
 
     upsertMeta('name', 'description', description);
+    upsertMeta('name', 'robots', noIndex ? 'noindex, nofollow' : 'index, follow');
     upsertMeta('property', 'og:type', ogType);
     upsertMeta('property', 'og:site_name', settings.siteName || 'Short Study');
     upsertMeta('property', 'og:title', title);
     upsertMeta('property', 'og:description', description);
     upsertMeta('property', 'og:url', canonicalUrl);
     upsertMeta('property', 'og:image', absoluteImageUrl);
+    upsertMeta('name', 'twitter:card', 'summary_large_image');
     upsertMeta('name', 'twitter:title', title);
     upsertMeta('name', 'twitter:description', description);
     upsertMeta('name', 'twitter:image', absoluteImageUrl);
@@ -103,18 +106,6 @@ export function SeoHead({
       removeMeta('property', 'article:modified_time');
       removeMeta('property', 'article:author');
       removeMeta('property', 'article:section');
-    }
-
-    let robotsEl = document.querySelector('meta[name="robots"]');
-    if (noIndex) {
-      if (!robotsEl) {
-        robotsEl = document.createElement('meta');
-        robotsEl.setAttribute('name', 'robots');
-        document.head.appendChild(robotsEl);
-      }
-      robotsEl.setAttribute('content', 'noindex, nofollow');
-    } else if (robotsEl) {
-      robotsEl.remove();
     }
 
     let canonical = document.querySelector('link[rel="canonical"]');
@@ -148,7 +139,8 @@ export function SeoHead({
     section,
     location.pathname,
     structuredData,
-    logoHref,
+    iconHref,
+    appleIconHref,
     settings.siteName,
     settings.logoUrl
   ]);

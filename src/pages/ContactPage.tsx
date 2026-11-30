@@ -4,10 +4,13 @@ import { Breadcrumbs } from '../components/Breadcrumbs';
 import { SeoHead } from '../components/SeoHead';
 import { useAppContext } from '../context/AppContext';
 import { submitContactMessage } from '../services/repository';
-import { SITE_ORIGIN } from '../types';
+import { SITE_ORIGIN, toCanonicalSiteUrl } from '../types';
 
 export function ContactPage() {
   const { settings } = useAppContext();
+  const canonicalUrl = toCanonicalSiteUrl('/contact');
+  const description =
+    'Contact Short Study to request coding notes, report technical corrections, or ask questions about educational resources.';
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -68,8 +71,25 @@ export function ContactPage() {
     <>
       <SeoHead
         title={`Contact Us – ${settings.siteName}`}
-        description="Contact Short Study to request coding notes, report technical corrections, or ask questions about educational resources."
-        canonicalUrl={`${SITE_ORIGIN}/contact`}
+        description={description}
+        canonicalUrl={canonicalUrl}
+        structuredData={[
+          {
+            '@context': 'https://schema.org',
+            '@type': 'ContactPage',
+            name: `Contact ${settings.siteName}`,
+            description,
+            url: canonicalUrl
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
+              { '@type': 'ListItem', position: 2, name: 'Contact Us', item: canonicalUrl }
+            ]
+          }
+        ]}
       />
 
       <div className="mx-auto max-w-5xl px-5 py-10 sm:px-6 sm:py-12">
