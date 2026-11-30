@@ -397,7 +397,7 @@ export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
   instagramUrl: 'https://www.instagram.com/shortstudy999/',
   footerDescription:
     'An educational platform dedicated to clear programming notes, computer science fundamentals, and practical developer resources.',
-  seoTitle: 'Short Study – Coding Notes, CS Fundamentals & Developer Resources',
+  seoTitle: 'Short Study – Coding Notes, CS Guides & Tech News',
   seoDescription:
-    'Explore original programming notes in PDF format, computer science guides, practical code examples, and curated tech recommendations on Short Study.'
+    'Free programming PDF notes, computer science guides, verified code examples, technology news, and curated developer gear on Short Study.'
 };

@@ -53,9 +53,9 @@ const PRODUCT_CATEGORIES_LIST = [
 export const STATIC_ROUTE_DEFS = [
   {
     route: '',
-    title: 'Short Study – Coding Notes, CS Fundamentals & Developer Resources',
+    title: 'Short Study – Coding Notes, CS Guides & Tech News',
     description:
-      'Explore original programming notes in PDF format, computer science guides, practical code examples, technology news, and curated tech recommendations on Short Study.',
+      'Free programming PDF notes, computer science guides, verified code examples, technology news, and curated developer gear on Short Study.',
     changefreq: 'weekly',
     priority: '1.0',
     h1: 'Learn to Code. Build Your Future.',
@@ -86,9 +86,9 @@ export const STATIC_ROUTE_DEFS = [
   },
   {
     route: 'affiliate-products',
-    title: 'Recommended Technology Products for Programmers – Short Study',
+    title: 'Recommended Tech Gear for Coders – Short Study',
     description:
-      'Explore practical developer keyboards, laptops, audio equipment, storage devices, and study accessories with transparent specifications and disclosures.',
+      'Explore developer keyboards, laptops, audio equipment, storage devices, and study tools with clear specifications, trade-offs, and disclosures.',
     changefreq: 'weekly',
     priority: '0.8',
     h1: 'Technology & Study Gear',
@@ -97,9 +97,9 @@ export const STATIC_ROUTE_DEFS = [
   },
   {
     route: 'about',
-    title: 'About Us – Short Study',
+    title: 'About Short Study – Coding Notes & CS Education',
     description:
-      'Learn what Short Study is, why the platform was built for coding students and developers, and how we curate programming notes and tech recommendations.',
+      'Learn what Short Study is, why our platform was built for coding students and developers, and how we review study guides and tech gear.',
     changefreq: 'monthly',
     priority: '0.5',
     h1: 'About Short Study',
@@ -108,9 +108,9 @@ export const STATIC_ROUTE_DEFS = [
   },
   {
     route: 'contact',
-    title: 'Contact Us – Short Study',
+    title: 'Contact Short Study – Feedback & Topic Requests',
     description:
-      'Contact Short Study to request coding notes, report technical corrections, or ask questions about educational resources.',
+      'Contact Short Study to request new programming PDF topics, report technical corrections, or ask questions about our educational resources.',
     changefreq: 'monthly',
     priority: '0.5',
     h1: 'Contact Short Study',
@@ -119,9 +119,9 @@ export const STATIC_ROUTE_DEFS = [
   },
   {
     route: 'privacy-policy',
-    title: 'Privacy Policy – Short Study',
+    title: 'Privacy Policy & Ad Disclosures – Short Study',
     description:
-      'Privacy Policy explaining how Short Study handles visitor information, cookies, third-party services, Google advertising disclosures, and user privacy rights.',
+      'Privacy Policy explaining how Short Study handles contact inquiries, essential storage, Firebase services, Google AdSense cookies, and privacy rights.',
     changefreq: 'monthly',
     priority: '0.3',
     h1: 'Privacy Policy',
@@ -132,7 +132,7 @@ export const STATIC_ROUTE_DEFS = [
     route: 'terms-and-conditions',
     title: 'Terms and Conditions – Short Study',
     description:
-      'Terms and Conditions governing educational use of Short Study programming notes, PDFs, and outbound product links.',
+      'Terms and Conditions governing personal educational use of Short Study guides, printable programming PDFs, acceptable use rules, and external links.',
     changefreq: 'monthly',
     priority: '0.3',
     h1: 'Terms and Conditions',
@@ -141,9 +141,9 @@ export const STATIC_ROUTE_DEFS = [
   },
   {
     route: 'disclaimer',
-    title: 'Disclaimer – Short Study',
+    title: 'Educational Disclaimer & Code Notice – Short Study',
     description:
-      'Educational and technical disclaimer for Short Study coding notes, syntax examples, and product information.',
+      'Educational and technical disclaimer for Short Study coding notes, compiled syntax examples, downloadable PDFs, and external product information.',
     changefreq: 'monthly',
     priority: '0.3',
     h1: 'Disclaimer',
@@ -154,7 +154,7 @@ export const STATIC_ROUTE_DEFS = [
     route: 'affiliate-disclosure',
     title: 'Affiliate Disclosure – Short Study',
     description:
-      'Transparent disclosure of affiliate relationships and product recommendation standards on Short Study.',
+      'Transparent disclosure of Short Study affiliate links, commission practices, sponsored link attributes, and independent product criteria.',
     changefreq: 'monthly',
     priority: '0.3',
     h1: 'Affiliate Disclosure',
@@ -163,9 +163,9 @@ export const STATIC_ROUTE_DEFS = [
   },
   {
     route: 'cookie-policy',
-    title: 'Cookie Policy – Short Study',
+    title: 'Cookie Policy & Storage Controls – Short Study',
     description:
-      'Details on how Short Study uses essential storage, optional analytics, and advertising cookies.',
+      'Details on how Short Study uses essential browser storage, optional analytics preferences, and advertising cookies with consent controls.',
     changefreq: 'monthly',
     priority: '0.3',
     h1: 'Cookie Policy',
@@ -363,6 +363,9 @@ export function normalizeArticleFromFirestoreDoc(doc) {
     images,
     videos,
     sources,
+    publisher: typeof raw.publisher === 'string' ? raw.publisher.trim() : '',
+    sourceUrl: typeof raw.sourceUrl === 'string' ? raw.sourceUrl.trim() : '',
+    isAutomated: Boolean(raw.isAutomated),
     keywords,
     searchTokens,
     seo: {
@@ -1817,19 +1820,50 @@ function renderArticleFallbackMainHtml(article) {
     }
   }
 
+  const knownPublishers = {
+    'thehackernews.com': 'The Hacker News',
+    'techcrunch.com': 'TechCrunch',
+    'theverge.com': 'The Verge',
+    'arstechnica.com': 'Ars Technica',
+    'wired.com': 'Wired',
+    'engadget.com': 'Engadget'
+  };
+
+  let effectiveSourceUrl = '';
+  for (const candidate of [article.sourceUrl, article.featuredImage?.sourceUrl]) {
+    if (!candidate || !isSafeHttpOrSiteUrl(candidate)) continue;
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.hostname.toLowerCase() !== 'fartiyal821.github.io') {
+        effectiveSourceUrl = candidate;
+        break;
+      }
+    } catch {
+      // ignore invalid URL
+    }
+  }
+
+  let effectivePublisher = String(article.publisher || '').trim();
+  if (!effectivePublisher && effectiveSourceUrl) {
+    try {
+      const host = new URL(effectiveSourceUrl).hostname.toLowerCase().replace(/^www\./, '');
+      effectivePublisher = knownPublishers[host] || host;
+    } catch {
+      effectivePublisher = '';
+    }
+  }
+
   // Publisher attribution block for automated or summarized stories
   const publisherAttributionHtml =
-    article.publisher || article.isAutomated || article.sourceUrl
+    effectivePublisher || article.isAutomated || effectiveSourceUrl
       ? `<aside aria-label="Editorial source attribution" style="border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.05);padding:14px 18px;margin:24px 0;border-radius:8px">
-          <p><strong>Editorial Notice:</strong> This article is an original educational summary based on reporting by <strong>${escapeHtml(
-            article.publisher || 'publisher sources'
+          <p><strong>Editorial Summary &amp; Source Attribution:</strong> This report is an editorial summary of technical developments originally reported by <strong>${escapeHtml(
+            effectivePublisher || 'industry publishers'
           )}</strong>.${
-            article.sourceUrl && isSafeHttpOrSiteUrl(article.sourceUrl)
-              ? ` Read the complete original report at <a href="${escapeHtml(
-                  article.sourceUrl
-                )}" rel="noopener noreferrer" target="_blank">${escapeHtml(
-                  article.publisher || 'Original Source'
-                )}</a>.`
+            effectiveSourceUrl && isSafeHttpOrSiteUrl(effectiveSourceUrl)
+              ? ` <a href="${escapeHtml(
+                  effectiveSourceUrl
+                )}" rel="noopener noreferrer" target="_blank">Read original reporting</a>.`
               : ''
           }</p>
         </aside>`
@@ -1866,9 +1900,22 @@ function renderArticleFallbackMainHtml(article) {
           .join('')}</section>`
       : '';
 
-  const sourcesHtml =
+  const displayedSources =
     Array.isArray(article.sources) && article.sources.length > 0
-      ? `<section><h2>Sources &amp; References</h2><ul>${article.sources
+      ? article.sources
+      : effectiveSourceUrl
+      ? [
+          {
+            name: effectivePublisher || 'Original Reporting',
+            title: article.title,
+            url: effectiveSourceUrl
+          }
+        ]
+      : [];
+
+  const sourcesHtml =
+    displayedSources.length > 0
+      ? `<section><h2>Sources &amp; References</h2><ul>${displayedSources
           .map((src) => {
             const label = escapeHtml(
               [src.name, src.title].filter(Boolean).join(' — ') || src.url || 'Source'
@@ -1967,13 +2014,21 @@ export async function generateAllSeoArtifacts({
   const rawBaseHtml = fs.readFileSync(indexFile, 'utf8');
   const buildDate = new Date().toISOString().slice(0, 10);
 
-  // Preserve clean SPA 404.html fallback with explicit noindex, nofollow so unknown routes are never indexed
+  // Preserve clean SPA 404.html fallback with explicit noindex, nofollow and semantic navigation
   const fallback404Html = renderStaticRouteHtml({
     baseHtml: rawBaseHtml,
     title: 'Page Not Found (404) – Short Study',
     description:
-      'The requested page could not be found on Short Study. Browse our Coding Notes library or Short Study News.',
-    robots: 'noindex, nofollow'
+      'The requested page could not be found on Short Study. Explore our free Coding Notes PDF library, programming guides, or Short Study News.',
+    robots: 'noindex, nofollow',
+    mainFallbackHtml: `${renderNavHeaderHtml()}
+      <main id="main-content" style="max-width:760px;margin:0 auto;padding:48px 24px">
+        <p>404</p>
+        <h1>Page Not Found</h1>
+        <p>The page you requested does not exist or may have moved. Browse our Coding Notes library or return to the homepage.</p>
+        <p><a href="/">Back to Home</a> · <a href="/coding-notes/">Explore Coding Notes</a> · <a href="/news/">Short Study News</a></p>
+      </main>
+      ${renderFooterFallbackHtml()}`
   });
   fs.writeFileSync(path.resolve(buildDir, '404.html'), fallback404Html, 'utf8');
 
@@ -2222,7 +2277,7 @@ export async function generateAllSeoArtifacts({
     const html = renderStaticRouteHtml({
       baseHtml: rawBaseHtml,
       canonicalUrl,
-      title: `${mod.title} – Short Study`,
+      title: mod.seoTitle || `${mod.title} – Short Study`,
       description: mod.shortSummary,
       robots: 'index, follow',
       ogType: 'article',

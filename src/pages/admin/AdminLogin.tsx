@@ -3,7 +3,7 @@ import { signInWithEmailAndPassword, signInWithPopup } from 'firebase/auth';
 import { LogOut, ShieldAlert } from 'lucide-react';
 import { SeoHead } from '../../components/SeoHead';
 import { useAppContext } from '../../context/AppContext';
-import { AUTHORIZED_ADMIN_EMAIL, auth, googleProvider } from '../../lib/firebase';
+import { auth, googleProvider } from '../../lib/firebase';
 import { resolveBrandUiLogoUrl } from '../../types';
 
 export function AdminLogin() {
@@ -86,9 +86,6 @@ export function AdminLogin() {
                   <p>
                     Signed in as <span className="font-mono">{user.email || 'unknown'}</span>, which
                     does not hold verified administrator privileges.
-                  </p>
-                  <p className="text-[#9CA3AF]">
-                    Authorized owner: <span className="font-mono">{AUTHORIZED_ADMIN_EMAIL}</span>
                   </p>
                 </div>
               </div>

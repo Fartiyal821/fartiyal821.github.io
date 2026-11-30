@@ -28,6 +28,7 @@ export interface CurriculumModule {
   slug: string;
   category: CodingCategory;
   title: string;
+  seoTitle?: string;
   shortSummary: string;
   learningObjectives: string[];
   topics: CurriculumTopic[];

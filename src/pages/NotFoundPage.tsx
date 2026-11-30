@@ -7,7 +7,7 @@ export function NotFoundPage() {
     <>
       <SeoHead
         title="Page Not Found (404) – Short Study"
-        description="The requested page could not be found on Short Study."
+        description="The requested page could not be found on Short Study. Explore our free Coding Notes PDF library, programming guides, or Short Study News."
         noIndex
       />
       <div className="mx-auto max-w-2xl px-5 py-16 sm:px-6 sm:py-24 text-center space-y-5">

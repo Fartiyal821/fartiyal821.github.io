@@ -44,8 +44,8 @@ export function AffiliateProductsPage() {
   return (
     <>
       <SeoHead
-        title="Recommended Technology Products for Programmers – Short Study"
-        description="Explore practical developer keyboards, laptops, audio equipment, storage devices, and study accessories with transparent specifications and disclosures."
+        title="Recommended Tech Gear for Coders – Short Study"
+        description="Explore developer keyboards, laptops, audio equipment, storage devices, and study tools with clear specifications, trade-offs, and disclosures."
         canonicalUrl={toCanonicalSiteUrl('/affiliate-products')}
         structuredData={[
           {

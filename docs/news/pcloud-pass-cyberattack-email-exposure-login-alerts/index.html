@@ -13,15 +13,23 @@
     <link
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
-    <script type="module" crossorigin src="/assets/index-BJbunSEZ.js"></script>
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
+    <script type="module" crossorigin src="/assets/index-Brxx9Nvh.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-WkwZ5CU-.js">
     <link rel="modulepreload" crossorigin href="/assets/icons-vendor-Cyis4hPF.js">
     <link rel="modulepreload" crossorigin href="/assets/react-vendor-BBNIjfgE.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-auth-CMCWTtuW.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-core-CCPh3lJV.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-firestore-DbZfWLYO.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-CVfwYSNL.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-CUlrP_xI.css">
       <title>pCloud Pass Cyberattack 2026: Email Exposure &amp; Login Alerts Explained</title>
     <meta name="description" content="pCloud confirms a cyberattack on pCloud Pass exposing user emails and triggering suspicious login alerts. Read full technical details and steps to secure your account." />
     <meta name="robots" content="index, follow" />
@@ -66,7 +74,9 @@
           <figcaption>Users reported receiving suspicious new-device login alerts linked to internal pCloud infrastructure. (Credit: Short Study Editorial / Tech Desk)</figcaption>
         </figure>
           <p><strong>In late November 2026, Swiss cloud provider pCloud confirmed a cyberattack affecting pCloud Pass, exposing a limited number of user email addresses and triggering unauthorized login alerts from an unknown device labeled &quot;pd.&quot; While zero-knowledge encrypted passwords and core cloud storage remain safe, users are urged to audit active sessions and update their credentials immediately.</strong></p>
-          
+          <aside aria-label="Editorial source attribution" style="border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.05);padding:14px 18px;margin:24px 0;border-radius:8px">
+          <p><strong>Editorial Summary &amp; Source Attribution:</strong> This report is an editorial summary of technical developments originally reported by <strong>The Hacker News</strong>. <a href="https://thehackernews.com/2026/11/pcloud-password-manager-hit-by-cyber.html" rel="noopener noreferrer" target="_blank">Read original reporting</a>.</p>
+        </aside>
           <p>In late November 2026, Swiss cloud storage provider <strong>pCloud</strong> confirmed a cyberattack targeting <strong>pCloud Pass</strong>, its dedicated password manager service. The incident came to light when users began receiving automated security alerts warning of unauthorized login attempts from unrecognized devices—including on accounts protected by two-factor authentication (2FA) and accounts that had never activated pCloud Pass.</p>
           <h2>What Happened &amp; Technical Indicators</h2>
           <p>Users initially noticed emails stating that a new device had connected to their pCloud Pass vaults, yet checking account security settings often showed no unfamiliar active sessions. Technical analysis of the alerts revealed several unusual patterns:</p>
@@ -79,7 +89,7 @@
           <h2>Recommended Actions for pCloud Users</h2>
           <ol><li><strong>Avoid Clicking Links in Alert Emails:</strong> Because official notifications contained links to a QA subdomain (<code>passqa1</code>) and exposed email addresses increase phishing risks, navigate directly to <code>my.pcloud.com</code> or open the official app manually.</li><li><strong>Audit Connected Devices:</strong> Open <strong>Settings &gt; Security</strong> in your pCloud account and terminate any unrecognized sessions, especially anything labeled <code>pd</code>.</li><li><strong>Update Credentials:</strong> Change your main pCloud account password immediately and ensure app-based 2FA (TOTP) is enabled. If you use a weak or reused Master Password for pCloud Pass, update it to a strong, unique passphrase.</li><li><strong>Stay Alert for Phishing:</strong> Watch out for fraudulent emails impersonating pCloud support asking you to verify or re-encrypt your vault.</li></ol>
           
-          
+          <section><h2>Sources &amp; References</h2><ul><li><a href="https://thehackernews.com/2026/11/pcloud-password-manager-hit-by-cyber.html" rel="noopener noreferrer">The Hacker News — pCloud Pass Hit by Cyberattack: User Emails Exposed and Unauthorized Login Alerts Triggered</a></li></ul></section>
           <section style="margin-top:32px">
             <h2>Explore More on Short Study</h2>
             <p><a href="/news/">Back to Short Study News</a> · <a href="/news/?category=Technology">More in Technology</a> · <a href="/coding-notes/">Coding Notes Library</a></p>

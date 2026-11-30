@@ -3,6 +3,7 @@ export const CURRICULUM_MODULES = [
     slug: 'python-programming',
     category: 'Python',
     title: 'Python Programming: Core Syntax to Object-Oriented Design',
+    seoTitle: 'Python Programming Guide: Syntax to OOP – Short Study',
     shortSummary:
       'Master Python from variables, operators, and control flow through functions, collections, OOP, file handling, and safe exception management.',
     learningObjectives: [
@@ -171,6 +172,7 @@ print(record.topic, record.minutes, "|", load_syllabus("missing.txt"))`,
     slug: 'c-programming',
     category: 'C Programming',
     title: 'C Programming: Memory Model, Pointers & Structures',
+    seoTitle: 'C Programming Guide: Pointers & Structs – Short Study',
     shortSummary:
       'Build rock-solid systems foundations in C: compilation, scalar types, arrays, functions, pointer arithmetic, and struct memory layout.',
     learningObjectives: [
@@ -319,6 +321,7 @@ int main(void) {
     slug: 'cpp-object-oriented',
     category: 'C++',
     title: 'C++ Object-Oriented Programming & Polymorphism',
+    seoTitle: 'C++ OOP Guide: Classes & Polymorphism – Short Study',
     shortSummary:
       'Learn C++ data types, references, classes, member initializer constructors, inheritance hierarchies, and runtime virtual polymorphism.',
     learningObjectives: [
@@ -467,6 +470,7 @@ int main() {
     slug: 'web-development',
     category: 'Web Development',
     title: 'Web Development: Semantic HTML, CSS Layout & JavaScript DOM',
+    seoTitle: 'Web Development Guide: HTML, CSS & JS DOM – Short Study',
     shortSummary:
       'Build accessible, responsive websites using semantic HTML5, modern CSS Flexbox/Grid, ES6+ JavaScript, and safe DOM manipulation.',
     learningObjectives: [
@@ -594,6 +598,7 @@ if (searchInput && countLabel) {
     slug: 'computer-science-fundamentals',
     category: 'Computer Science Fundamentals',
     title: 'Computer Science Core: DSA, OS, Databases & Networks',
+    seoTitle: 'CS Core Guide: DSA, OS, SQL & Networks – Short Study',
     shortSummary:
       'Connect software theory to production engineering across Data Structures, Algorithms, Operating Systems, Relational Databases, and TCP/IP.',
     learningObjectives: [

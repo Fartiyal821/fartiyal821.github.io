@@ -24,6 +24,7 @@ import {
   toCanonicalSiteUrl,
   type NewsArticle,
   type NewsContentBlock,
+  type NewsSourceItem,
   type NewsSourceRole,
   type NewsVideoItem
 } from '../../types';
@@ -41,6 +42,47 @@ const SOURCE_ROLE_LABELS: Record<NewsSourceRole, string> = {
   image_credit: 'Image Credit',
   video_source: 'Video Source'
 };
+
+const KNOWN_PUBLISHER_NAMES: Record<string, string> = {
+  'thehackernews.com': 'The Hacker News',
+  'techcrunch.com': 'TechCrunch',
+  'theverge.com': 'The Verge',
+  'arstechnica.com': 'Ars Technica',
+  'wired.com': 'Wired',
+  'engadget.com': 'Engadget'
+};
+
+function resolveEffectiveSourceAttribution(article: NewsArticle): {
+  effectiveSourceUrl: string;
+  effectivePublisher: string;
+} {
+  const candidates = [article.sourceUrl, article.featuredImage.sourceUrl];
+  let effectiveSourceUrl = '';
+  for (const candidate of candidates) {
+    if (!candidate || !isSafeRenderableHref(candidate)) continue;
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.hostname.toLowerCase() !== 'fartiyal821.github.io') {
+        effectiveSourceUrl = candidate;
+        break;
+      }
+    } catch {
+      // ignore invalid URL
+    }
+  }
+
+  let effectivePublisher = (article.publisher || '').trim();
+  if (!effectivePublisher && effectiveSourceUrl) {
+    try {
+      const host = new URL(effectiveSourceUrl).hostname.toLowerCase().replace(/^www\./, '');
+      effectivePublisher = KNOWN_PUBLISHER_NAMES[host] || host;
+    } catch {
+      effectivePublisher = '';
+    }
+  }
+
+  return { effectiveSourceUrl, effectivePublisher };
+}
 
 /**
  * Safely renders inline formatting (**bold**, *italic*, `code`, [label](https://...))
@@ -429,6 +471,21 @@ export function NewsArticleRenderer({
 
   const canonicalShareUrl = toCanonicalSiteUrl(`/news/${article.slug}`);
   const expandedContentBlocks = article.content.flatMap((block) => expandNewsContentBlock(block));
+  const { effectiveSourceUrl, effectivePublisher } = resolveEffectiveSourceAttribution(article);
+  const displayedSources: NewsSourceItem[] =
+    article.sources.length > 0
+      ? article.sources
+      : effectiveSourceUrl
+      ? [
+          {
+            name: effectivePublisher || 'Original Reporting',
+            title: article.title,
+            url: effectiveSourceUrl,
+            publishedDate: primaryDate ? formatKolkataDate(primaryDate) : '',
+            role: 'original_source'
+          }
+        ]
+      : [];
 
   const handleCopyArticleUrl = () => {
     const shareTarget =
@@ -565,7 +622,7 @@ export function NewsArticleRenderer({
         </p>
 
         {/* Editorial Source Attribution Notice */}
-        {(article.publisher || article.isAutomated || article.sourceUrl) && (
+        {(effectivePublisher || article.isAutomated || effectiveSourceUrl) && (
           <aside
             aria-label="Editorial source attribution"
             className="mb-8 rounded-xl border border-cyan-500/25 bg-cyan-950/15 p-4 sm:p-5 text-xs sm:text-sm text-[#D1D5DB] space-y-1.5"
@@ -576,12 +633,12 @@ export function NewsArticleRenderer({
             </div>
             <p className="leading-relaxed">
               This report is an editorial summary of technical developments originally reported by{' '}
-              <strong className="text-white">{article.publisher || 'industry publishers'}</strong>.
-              {article.sourceUrl && isSafeRenderableHref(article.sourceUrl) && (
+              <strong className="text-white">{effectivePublisher || 'industry publishers'}</strong>.
+              {effectiveSourceUrl && (
                 <>
                   {' '}
                   <a
-                    href={article.sourceUrl}
+                    href={effectiveSourceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 font-medium text-[#06B6D4] underline underline-offset-4 hover:text-cyan-200 transition-colors"
@@ -690,7 +747,7 @@ export function NewsArticleRenderer({
       )}
 
       {/* Categorized Sources & References */}
-      {article.sources.length > 0 && (
+      {displayedSources.length > 0 && (
         <section
           aria-label="Sources and references"
           className="mt-12 rounded-xl border border-white/[0.08] bg-[#090F1C] p-6 space-y-4"
@@ -700,12 +757,12 @@ export function NewsArticleRenderer({
               Sources &amp; References
             </h2>
             <span className="font-mono text-xs text-[#9CA3AF] tabular-nums">
-              {article.sources.length} {article.sources.length === 1 ? 'citation' : 'citations'}
+              {displayedSources.length} {displayedSources.length === 1 ? 'citation' : 'citations'}
             </span>
           </div>
 
           <ul className="divide-y divide-white/[0.06]">
-            {article.sources.map((src, idx) => {
+            {displayedSources.map((src, idx) => {
               const safeUrl = isSafeRenderableHref(src.url) ? src.url : '';
               return (
                 <li

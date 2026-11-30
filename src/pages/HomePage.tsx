@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -10,9 +10,11 @@ import {
 } from 'lucide-react';
 import { HeroCodeExplorer } from '../components/HeroCodeExplorer';
 import { SeoHead } from '../components/SeoHead';
+import { NewsCard } from '../components/news/NewsCard';
 import { useAppContext } from '../context/AppContext';
 import { CURRICULUM_MODULES } from '../data/curriculumContent';
-import { SITE_ORIGIN } from '../types';
+import { fetchPublishedNewsPage } from '../services/repository';
+import { NEWS_CATEGORIES, SITE_ORIGIN, type NewsArticle, type NewsCategory } from '../types';
 
 const LANGUAGE_TRACKS = [
   { name: 'Python', summary: 'Variables, functions, data structures, OOP, and file handling.' },
@@ -31,28 +33,123 @@ const LANGUAGE_TRACKS = [
   }
 ];
 
-const HOME_FAQS = [
-  {
-    q: 'Are the programming notes on Short Study free to read and download?',
-    a: 'Yes. All published coding notes and reference PDFs on Short Study are freely accessible to students, beginners, and developers without requiring registration or paywalls.'
-  },
-  {
-    q: 'How are PDF coding notes organized and kept accurate?',
-    a: 'Every note is categorized by language or computer science subject, accompanied by clear explanations, verified syntax examples, and last-updated dates managed directly through our content database.'
-  },
-  {
-    q: 'How does Short Study select recommended technology products?',
-    a: 'Our Affiliate Products section highlights practical hardware and tools relevant to programming students and developers, noting key specifications, suitable audiences, advantages, and limitations alongside a transparent affiliate disclosure.'
-  },
-  {
-    q: 'Can I request a specific programming topic or report a technical correction?',
-    a: 'Yes. Use the Contact Us page or email gauravfartiyal751@gmail.com to suggest new study guides or flag any technical improvement.'
-  }
-];
+function getHomeFaqs(contactEmail: string) {
+  return [
+    {
+      q: 'Are the programming notes on Short Study free to read and download?',
+      a: 'Yes. All published coding notes and reference PDFs on Short Study are freely accessible to students, beginners, and developers without requiring registration or paywalls.'
+    },
+    {
+      q: 'How are PDF coding notes organized and kept accurate?',
+      a: 'Every note is categorized by language or computer science subject, accompanied by clear explanations, verified syntax examples, and last-updated dates managed directly through our content database.'
+    },
+    {
+      q: 'How does Short Study select recommended technology products?',
+      a: 'Our Affiliate Products section highlights practical hardware and tools relevant to programming students and developers, noting key specifications, suitable audiences, advantages, and limitations alongside a transparent affiliate disclosure.'
+    },
+    {
+      q: 'Can I request a specific programming topic or report a technical correction?',
+      a: `Yes. Use the Contact Us page or email ${contactEmail} to suggest new study guides or flag any technical improvement.`
+    }
+  ];
+}
 
 export function HomePage() {
   const { settings } = useAppContext();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [latestNews, setLatestNews] = useState<NewsArticle[]>([]);
+  const [newsLoaded, setNewsLoaded] = useState(false);
+  const homeFaqs = getHomeFaqs(settings.contactEmail);
+
+  useEffect(() => {
+    let active = true;
+    const loadLatestNews = async () => {
+      try {
+        const res = await fetchPublishedNewsPage({ category: 'All', pageSize: 3 });
+        if (active && res.items.length > 0) {
+          setLatestNews(res.items.slice(0, 3));
+          setNewsLoaded(true);
+          return;
+        }
+      } catch {
+        // Silent fallback to static news-search-index.json if Firestore is unreachable
+      }
+
+      try {
+        const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
+        const idxRes = await fetch(`${base}/news-search-index.json`, { cache: 'default' });
+        if (!idxRes.ok) {
+          if (active) setNewsLoaded(true);
+          return;
+        }
+        const data = (await idxRes.json()) as {
+          articles?: Array<{
+            id: string;
+            slug: string;
+            title: string;
+            subtitle?: string;
+            excerpt: string;
+            category: string;
+            author: string;
+            isFeatured?: boolean;
+            readingTimeMinutes?: number;
+            publishedAt?: string;
+            updatedAt?: string;
+            featuredImageUrl?: string;
+            featuredImageAlt?: string;
+          }>;
+        };
+        if (active && Array.isArray(data?.articles)) {
+          const parsed: NewsArticle[] = data.articles.slice(0, 3).map((rec) => {
+            const pubDate = rec.publishedAt ? new Date(rec.publishedAt) : new Date();
+            const updDate = rec.updatedAt ? new Date(rec.updatedAt) : pubDate;
+            const category: NewsCategory = NEWS_CATEGORIES.includes(rec.category as NewsCategory)
+              ? (rec.category as NewsCategory)
+              : 'Technology';
+            return {
+              id: rec.id,
+              slug: rec.slug,
+              title: rec.title,
+              subtitle: rec.subtitle || '',
+              category,
+              excerpt: rec.excerpt,
+              content: [],
+              featuredImage: {
+                url: rec.featuredImageUrl || '',
+                alt: rec.featuredImageAlt || rec.title,
+                caption: '',
+                credit: '',
+                sourceUrl: ''
+              },
+              images: [],
+              videos: [],
+              sources: [],
+              author: rec.author || 'Short Study Editorial',
+              status: 'published',
+              isFeatured: Boolean(rec.isFeatured),
+              readingTimeMinutes: rec.readingTimeMinutes || 2,
+              publishedAt: pubDate,
+              scheduledAt: null,
+              createdAt: pubDate,
+              updatedAt: updDate,
+              authorUid: '',
+              seo: { title: '', description: '', canonicalUrl: '', socialImage: '' }
+            };
+          });
+          setLatestNews(parsed);
+        }
+      } catch {
+        // Non-blocking fallback
+      } finally {
+        if (active) setNewsLoaded(true);
+      }
+    };
+
+    void loadLatestNews();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <>
@@ -78,7 +175,7 @@ export function HomePage() {
           {
             '@context': 'https://schema.org',
             '@type': 'FAQPage',
-            mainEntity: HOME_FAQS.map((item) => ({
+            mainEntity: homeFaqs.map((item) => ({
               '@type': 'Question',
               name: item.q,
               acceptedAnswer: {
@@ -190,7 +287,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 5. Latest Learning Resources (Original Curriculum Modules) */}
+      {/* 4. Latest Learning Resources (Original Curriculum Modules) */}
       <section className="border-b border-white/[0.08] bg-[#090F1C]">
         <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 sm:py-16">
           <div className="mb-7 sm:mb-8 max-w-2xl">
@@ -235,8 +332,61 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 5. Why Learn With Short Study? */}
+      {/* 5. Latest Technology News */}
       <section className="border-b border-white/[0.08] bg-[#030712]">
+        <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 sm:py-16">
+          <div className="mb-7 sm:mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="max-w-2xl">
+              <h2 className="font-display text-2xl font-bold tracking-tight text-[#F9FAFB] sm:text-3xl">
+                Latest Technology News
+              </h2>
+              <p className="mt-2 text-sm text-[#9CA3AF]">
+                Editorial summaries covering cybersecurity advisories, programming languages, AI, and developer tools.
+              </p>
+            </div>
+            <Link
+              to="/news"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#06B6D4] hover:text-cyan-300 transition-colors shrink-0"
+            >
+              <span>Browse all news</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          {!newsLoaded ? (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((n) => (
+                <div
+                  key={n}
+                  className="h-72 rounded-xl border border-white/[0.06] bg-[#111827] animate-pulse"
+                />
+              ))}
+            </div>
+          ) : latestNews.length > 0 ? (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {latestNews.map((article) => (
+                <NewsCard key={article.id} article={article} />
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <p className="text-sm text-[#9CA3AF]">
+                Explore technology updates, cybersecurity advisories, and software engineering coverage on Short Study News.
+              </p>
+              <Link
+                to="/news"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#090F1C] px-4 py-2 text-xs font-medium text-[#F9FAFB] hover:bg-white/5 shrink-0"
+              >
+                <span>Open Short Study News</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 6. Why Learn With Short Study? */}
+      <section className="border-b border-white/[0.08] bg-[#090F1C]">
         <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 sm:py-16">
           <div className="mb-8 sm:mb-10 max-w-2xl">
             <h2 className="font-display text-2xl font-bold tracking-tight text-[#F9FAFB] sm:text-3xl">
@@ -284,15 +434,15 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 8. Frequently Asked Questions */}
-      <section className="border-b border-white/[0.08] bg-[#090F1C]">
+      {/* 7. Frequently Asked Questions */}
+      <section className="border-b border-white/[0.08] bg-[#030712]">
         <div className="mx-auto max-w-4xl px-5 py-12 sm:px-6 sm:py-16">
           <h2 className="font-display text-2xl font-bold tracking-tight text-[#F9FAFB] sm:text-3xl mb-6 sm:mb-8">
             Frequently Asked Questions
           </h2>
 
           <div className="divide-y divide-white/[0.08] rounded-xl border border-white/[0.08] bg-[#111827]">
-            {HOME_FAQS.map((item, idx) => {
+            {homeFaqs.map((item, idx) => {
               const isOpen = openFaq === idx;
               const panelId = `home-faq-panel-${idx}`;
               const btnId = `home-faq-btn-${idx}`;
@@ -330,10 +480,10 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 9. Educational Disclaimer */}
-      <section className="bg-[#030712]">
+      {/* 8. Educational Disclaimer */}
+      <section className="bg-[#090F1C]">
         <div className="mx-auto max-w-6xl px-5 py-10 sm:px-6 sm:py-12">
-          <div className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#090F1C] p-5 sm:p-6 sm:flex-row sm:items-start sm:gap-4">
+          <div className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#030712] p-5 sm:p-6 sm:flex-row sm:items-start sm:gap-4">
             <Layers className="h-5 w-5 shrink-0 text-[#9CA3AF] mt-0.5" />
             <div className="space-y-1">
               <h2 className="font-display text-sm font-semibold text-[#F9FAFB]">

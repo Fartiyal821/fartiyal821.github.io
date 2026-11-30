@@ -50,7 +50,7 @@ export function LearnGuidePage() {
   return (
     <>
       <SeoHead
-        title={`${moduleData.title} – Short Study`}
+        title={moduleData.seoTitle || `${moduleData.title} – Short Study`}
         description={moduleData.shortSummary}
         canonicalUrl={canonicalUrl}
         ogType="article"

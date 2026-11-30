@@ -67,8 +67,8 @@ export function PrivacyPolicyPage() {
   return (
     <PolicyShell
       title="Privacy Policy"
-      seoTitle={`Privacy Policy – ${settings.siteName}`}
-      description="Privacy Policy explaining how Short Study handles visitor information, cookies, third-party services, Google advertising disclosures, and user privacy rights."
+      seoTitle={`Privacy Policy & Ad Disclosures – ${settings.siteName}`}
+      description="Privacy Policy explaining how Short Study handles contact inquiries, essential storage, Firebase services, Google AdSense cookies, and privacy rights."
       breadcrumbLabel="Privacy Policy"
       canonicalPath="/privacy-policy"
     >
@@ -235,7 +235,7 @@ export function TermsPage() {
     <PolicyShell
       title="Terms and Conditions"
       seoTitle={`Terms and Conditions – ${settings.siteName}`}
-      description="Terms and Conditions governing educational use of Short Study programming notes, PDFs, and outbound product links."
+      description="Terms and Conditions governing personal educational use of Short Study guides, printable programming PDFs, acceptable use rules, and external links."
       breadcrumbLabel="Terms and Conditions"
       canonicalPath="/terms-and-conditions"
     >
@@ -300,8 +300,8 @@ export function DisclaimerPage() {
   return (
     <PolicyShell
       title="Disclaimer"
-      seoTitle={`Disclaimer – ${settings.siteName}`}
-      description="Educational and technical disclaimer for Short Study coding notes, syntax examples, and product information."
+      seoTitle={`Educational Disclaimer & Code Notice – ${settings.siteName}`}
+      description="Educational and technical disclaimer for Short Study coding notes, compiled syntax examples, downloadable PDFs, and external product information."
       breadcrumbLabel="Disclaimer"
       canonicalPath="/disclaimer"
     >
@@ -349,7 +349,7 @@ export function AffiliateDisclosurePage() {
     <PolicyShell
       title="Affiliate Disclosure"
       seoTitle={`Affiliate Disclosure – ${settings.siteName}`}
-      description="Transparent disclosure of affiliate relationships and product recommendation standards on Short Study."
+      description="Transparent disclosure of Short Study affiliate links, commission practices, sponsored link attributes, and independent product criteria."
       breadcrumbLabel="Affiliate Disclosure"
       canonicalPath="/affiliate-disclosure"
     >
@@ -398,8 +398,8 @@ export function CookiePolicyPage() {
   return (
     <PolicyShell
       title="Cookie Policy"
-      seoTitle={`Cookie Policy – ${settings.siteName}`}
-      description="Details on how Short Study uses essential storage, optional analytics, and advertising cookies."
+      seoTitle={`Cookie Policy & Storage Controls – ${settings.siteName}`}
+      description="Details on how Short Study uses essential browser storage, optional analytics preferences, and advertising cookies with consent controls."
       breadcrumbLabel="Cookie Policy"
       canonicalPath="/cookie-policy"
     >

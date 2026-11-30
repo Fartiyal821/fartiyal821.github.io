@@ -9,12 +9,12 @@ export function AboutPage() {
   const { settings } = useAppContext();
   const canonicalUrl = toCanonicalSiteUrl('/about');
   const description =
-    'Learn what Short Study is, why the platform was built for coding students and developers, and how we curate programming notes and tech recommendations.';
+    'Learn what Short Study is, why our platform was built for coding students and developers, and how we review study guides and tech gear.';
 
   return (
     <>
       <SeoHead
-        title={`About Us – ${settings.siteName}`}
+        title={`About ${settings.siteName} – Coding Notes & CS Education`}
         description={description}
         canonicalUrl={canonicalUrl}
         structuredData={[

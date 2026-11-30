@@ -10,7 +10,7 @@ export function ContactPage() {
   const { settings } = useAppContext();
   const canonicalUrl = toCanonicalSiteUrl('/contact');
   const description =
-    'Contact Short Study to request coding notes, report technical corrections, or ask questions about educational resources.';
+    'Contact Short Study to request new programming PDF topics, report technical corrections, or ask questions about our educational resources.';
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -70,7 +70,7 @@ export function ContactPage() {
   return (
     <>
       <SeoHead
-        title={`Contact Us – ${settings.siteName}`}
+        title={`Contact ${settings.siteName} – Feedback & Topic Requests`}
         description={description}
         canonicalUrl={canonicalUrl}
         structuredData={[
