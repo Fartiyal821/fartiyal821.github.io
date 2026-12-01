@@ -3,4 +3,8 @@ Allow: /
 Disallow: /admin
 Disallow: /admin/
 
+User-agent: Mediapartners-Google
+Allow: /
+
 Sitemap: https://fartiyal821.github.io/sitemap.xml
+

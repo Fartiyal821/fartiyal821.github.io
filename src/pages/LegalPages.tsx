@@ -121,19 +121,22 @@ export function PrivacyPolicyPage() {
           3. Cookies, Analytics &amp; Third-Party Advertising (Google AdSense)
         </h2>
         <p>
-          Short Study currently runs <strong>no active Google Analytics measurement tag</strong> and{' '}
-          <strong>no active Google AdSense ad scripts</strong> on public pages. Non-essential
-          analytics and advertising scripts remain inactive unless explicitly configured by the
-          publisher after review and enabled with your consent.
+          Short Study currently runs <strong>no active Google Analytics measurement tag</strong> on
+          public pages. We include the{' '}
+          <strong>
+            Google AdSense verification and ad-serving script (<code>adsbygoogle.js</code> for
+            publisher <code>ca-pub-8208662455546800</code>)
+          </strong>{' '}
+          in site headers to support AdSense site verification and advertising integration.
         </p>
         <p>
-          If Google AdSense is enabled on this site following approval, third-party vendors,
-          including Google, use cookies to serve ads based on a user&apos;s prior visits to this
-          website or other websites. Google&apos;s use of advertising cookies enables it and its
-          partners to serve ads to users based on their visit to Short Study and/or other sites on
-          the Internet. Where required for visitors in the EEA, the UK, or Switzerland, Short Study
-          will deploy a Google-certified Consent Management Platform (CMP) integrated with the IAB
-          Transparency and Consent Framework before personalized ads are served.
+          When Google AdSense serves ads on this site, third-party vendors, including Google, use
+          cookies to serve ads based on a user&apos;s prior visits to this website or other websites.
+          Google&apos;s use of advertising cookies enables it and its partners to serve ads to users
+          based on their visit to Short Study and/or other sites on the Internet. Where required for
+          visitors in the EEA, the UK, or Switzerland, Short Study deploys a Google-certified
+          Consent Management Platform (CMP) integrated with the IAB Transparency and Consent
+          Framework prior to serving personalized ads.
         </p>
         <ul className="list-disc pl-5 space-y-1.5 text-[#9CA3AF]">
           <li>
@@ -443,9 +446,10 @@ export function CookiePolicyPage() {
             future, it will require consent where applicable.
           </li>
           <li>
-            <strong className="text-[#F9FAFB]">Advertising Cookies (Currently Inactive):</strong> No
-            third-party advertising scripts are currently running on public pages. If Google AdSense
-            is enabled later, third-party ad cookies will respect your preferences and applicable
+            <strong className="text-[#F9FAFB]">Advertising Cookies (Google AdSense):</strong> The
+            Google AdSense script (<code>ca-pub-8208662455546800</code>) is loaded in public page
+            headers for AdSense site verification and ad delivery. When ads are active, Google and
+            third-party vendors use cookies subject to your consent preferences and applicable
             EEA/UK/Switzerland CMP rules.
           </li>
         </ul>

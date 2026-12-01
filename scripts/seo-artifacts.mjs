@@ -1517,8 +1517,8 @@ function renderLegalStaticMainHtml(route) {
         </section>
         <section>
           <h2>3. Cookies, Analytics &amp; Third-Party Advertising (Google AdSense)</h2>
-          <p>Short Study currently runs <strong>no active Google Analytics measurement tag</strong> and <strong>no active Google AdSense ad scripts</strong> on public pages. Non-essential analytics and advertising scripts remain inactive unless explicitly configured by the publisher after review and enabled with your consent.</p>
-          <p>If Google AdSense is enabled on this site following approval, third-party vendors, including Google, use cookies to serve ads based on prior visits to this website or other websites. Where required for visitors in the EEA, the UK, or Switzerland, Short Study will deploy a Google-certified Consent Management Platform (CMP) integrated with the IAB Transparency and Consent Framework before personalized ads are served.</p>
+          <p>Short Study currently runs <strong>no active Google Analytics measurement tag</strong> on public pages. We include the <strong>Google AdSense verification and ad-serving script (<code>adsbygoogle.js</code> for publisher <code>ca-pub-8208662455546800</code>)</strong> in site headers to support AdSense site verification and advertising integration.</p>
+          <p>When Google AdSense serves ads on this site, third-party vendors, including Google, use cookies to serve ads based on prior visits to this website or other websites. Where required for visitors in the EEA, the UK, or Switzerland, Short Study deploys a Google-certified Consent Management Platform (CMP) integrated with the IAB Transparency and Consent Framework prior to serving personalized ads.</p>
           <ul>
             <li>Opt out of personalized advertising via Google Ads Settings: <a href="https://adssettings.google.com/" rel="noopener noreferrer">https://adssettings.google.com/</a></li>
             <li>Opt out of third-party vendor cookies for personalized advertising: <a href="https://www.aboutads.info/" rel="noopener noreferrer">https://www.aboutads.info/</a></li>
@@ -1607,7 +1607,7 @@ function renderLegalStaticMainHtml(route) {
           <ul>
             <li><strong>Essential Browser Storage:</strong> Stores your consent state locally under <code>shortstudy_cookie_consent_v1</code> and maintains session security for authenticated administrative access.</li>
             <li><strong>Analytics &amp; Performance (Currently Inactive):</strong> No analytics tracking script is currently active on public pages. If enabled in the future, it will require consent where applicable.</li>
-            <li><strong>Advertising Cookies (Currently Inactive):</strong> No third-party advertising scripts are currently running on public pages. If Google AdSense is enabled later, third-party ad cookies will respect your preferences and applicable EEA/UK/Switzerland CMP rules.</li>
+            <li><strong>Advertising Cookies (Google AdSense):</strong> The Google AdSense script (<code>ca-pub-8208662455546800</code>) is loaded in public page headers for AdSense site verification and ad delivery. When ads are active, Google and third-party vendors use cookies subject to your consent preferences and applicable EEA/UK/Switzerland CMP rules.</li>
           </ul>
         </section>
         <section>
@@ -1824,13 +1824,20 @@ function renderArticleFallbackMainHtml(article) {
   }
 
   const blocksHtml = [];
+  let sawSectionH2 = false;
   for (const block of expandedBlocks) {
     if (!block || typeof block !== 'object') continue;
     const text = String(block.text || '').trim();
     if (block.type === 'heading' && text) {
+      sawSectionH2 = true;
       blocksHtml.push(`<h2>${renderInlineMarkdownSafe(text)}</h2>`);
     } else if (block.type === 'subheading' && text) {
-      blocksHtml.push(`<h3>${renderInlineMarkdownSafe(text)}</h3>`);
+      if (!sawSectionH2) {
+        sawSectionH2 = true;
+        blocksHtml.push(`<h2>${renderInlineMarkdownSafe(text)}</h2>`);
+      } else {
+        blocksHtml.push(`<h3>${renderInlineMarkdownSafe(text)}</h3>`);
+      }
     } else if (block.type === 'bullet_list' && Array.isArray(block.items)) {
       const items = block.items.map((item) => `<li>${renderInlineMarkdownSafe(item)}</li>`).join('');
       blocksHtml.push(`<ul>${items}</ul>`);
@@ -2148,6 +2155,15 @@ export async function generateAllSeoArtifacts({
   }
 
   const publicDir = path.resolve(rootDir, 'public');
+  const adsTxtSource = fs.existsSync(path.resolve(publicDir, 'ads.txt'))
+    ? path.resolve(publicDir, 'ads.txt')
+    : fs.existsSync(path.resolve(rootDir, 'ads.txt'))
+    ? path.resolve(rootDir, 'ads.txt')
+    : '';
+  if (adsTxtSource) {
+    fs.copyFileSync(adsTxtSource, path.resolve(buildDir, 'ads.txt'));
+  }
+
   const buildSitemapPath = path.resolve(buildDir, 'sitemap.xml');
   const buildSearchIndexPath = path.resolve(buildDir, 'news-search-index.json');
   const publicSitemapPath = path.resolve(publicDir, 'sitemap.xml');

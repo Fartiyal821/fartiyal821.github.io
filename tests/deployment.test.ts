@@ -37,6 +37,7 @@ test('GitHub Pages docs/ production build contains complete static HTML, verifie
   const requiredFiles = [
     'index.html',
     '404.html',
+    'ads.txt',
     'robots.txt',
     'sitemap.xml',
     'news-search-index.json',
@@ -68,6 +69,18 @@ test('GitHub Pages docs/ production build contains complete static HTML, verifie
 
   assert.equal(indexHtml.match(/rel="canonical"/g)?.length, 1);
   assert.ok(indexHtml.includes('href="https://fartiyal821.github.io/"'));
+  assert.ok(
+    indexHtml.includes('<meta name="google-adsense-account" content="ca-pub-8208662455546800"'),
+    'Missing google-adsense-account meta tag in docs/index.html'
+  );
+  assert.equal(
+    indexHtml.match(/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js\?client=ca-pub-8208662455546800/g)?.length,
+    1,
+    'Expected exactly one AdSense script tag in docs/index.html'
+  );
+
+  const adsTxt = fs.readFileSync(path.join(DOCS_DIR, 'ads.txt'), 'utf8').trim();
+  assert.equal(adsTxt, 'google.com, pub-8208662455546800, DIRECT, f08c47fec0942fa0');
 
   const html404 = fs.readFileSync(path.join(DOCS_DIR, '404.html'), 'utf8');
   assert.ok(!html404.includes('/Shortstudy/'));
@@ -76,6 +89,7 @@ test('GitHub Pages docs/ production build contains complete static HTML, verifie
 
   const robotsTxt = fs.readFileSync(path.join(DOCS_DIR, 'robots.txt'), 'utf8');
   assert.match(robotsTxt, /Disallow:\s*\/admin/);
+  assert.match(robotsTxt, /User-agent:\s*Mediapartners-Google[\s\S]*Allow:\s*\//i);
   assert.match(robotsTxt, /Sitemap:\s*https:\/\/fartiyal821\.github\.io\/sitemap\.xml/);
 
   // Ensure workspace Paste_* files and unreferenced screenshots are excluded from deployed docs/assets/aistudio/
@@ -166,6 +180,16 @@ test('GitHub Pages docs/ production build contains complete static HTML, verifie
     assertHtmlIntegrity(html, rel);
     assert.equal(html.match(/rel="canonical"/g)?.length, 1, `Expected single canonical in docs/${rel}`);
     assert.ok(html.includes(`href="${expectedCanonical}"`), `Missing canonical ${expectedCanonical} in docs/${rel}`);
+    assert.equal(
+      html.match(/name="google-adsense-account"\s+content="ca-pub-8208662455546800"/g)?.length,
+      1,
+      `Expected single AdSense meta in docs/${rel}`
+    );
+    assert.equal(
+      html.match(/pagead2\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js\?client=ca-pub-8208662455546800/g)?.length,
+      1,
+      `Expected single AdSense script in docs/${rel}`
+    );
     assert.ok((html.match(/<section[\s>]/g) || []).length >= 2, `Expected multi-section content in docs/${rel}`);
   }
 

@@ -55,6 +55,7 @@ jobs:
             const required = [
               "docs/index.html",
               "docs/404.html",
+              "docs/ads.txt",
               "docs/sitemap.xml",
               "docs/news-search-index.json",
               "docs/robots.txt",
@@ -72,6 +73,9 @@ jobs:
             const indexHtml = fs.readFileSync("docs/index.html", "utf8");
             if (indexHtml.includes("/Shortstudy/")) {
               throw new Error("Unexpected /Shortstudy/ base path in docs/index.html");
+            }
+            if (!indexHtml.includes("ca-pub-8208662455546800")) {
+              throw new Error("Missing AdSense publisher tag in docs/index.html");
             }
             const jsMatches = [...indexHtml.matchAll(/src="(\/assets\/[^"]+\.js)"/g)].map(m => m[1]);
             const cssMatches = [...indexHtml.matchAll(/href="(\/assets\/[^"]+\.css)"/g)].map(m => m[1]);
@@ -183,11 +187,18 @@ jobs:
               console.log(`OK ${res.status}: ${ORIGIN}${route}`);
             }
 
+            const adsTxtRes = await fetch(`${ORIGIN}/ads.txt`);
+            if (!adsTxtRes.ok) throw new Error(`Live /ads.txt returned HTTP ${adsTxtRes.status}`);
+            const adsTxtBody = await adsTxtRes.text();
+            if (!adsTxtBody.includes("pub-8208662455546800")) {
+              throw new Error("Live /ads.txt missing publisher ID pub-8208662455546800");
+            }
+
             const sitemapRes = await fetch(`${ORIGIN}/sitemap.xml`);
             if (!sitemapRes.ok) throw new Error(`Live /sitemap.xml returned HTTP ${sitemapRes.status}`);
             const sitemapText = await sitemapRes.text();
             if (!sitemapText.includes("http://www.sitemaps.org/schemas/sitemap/0.9")) {
               throw new Error("Live /sitemap.xml missing official sitemaps.org namespace");
             }
-            console.log("Live sitemap and route verification passed.");
+            console.log("Live sitemap, ads.txt, and route verification passed.");
           '
