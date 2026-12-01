@@ -1,22 +1,29 @@
 {
-  "generatedAt": "2026-11-30T14:32:03.268Z",
+  "generatedAt": "2026-12-01T10:16:43.676Z",
   "count": 1,
   "articles": [
     {
       "id": "news-1795947993724-8lvyy3",
       "slug": "pcloud-pass-cyberattack-email-exposure-login-alerts",
       "title": "pCloud Pass Hit by Cyberattack: User Emails Exposed and Unauthorized Login Alerts Triggered",
-      "subtitle": "Swiss cloud provider pCloud confirms a security breach targeting its password manager, triggering suspicious login alerts from internal IPs even on 2FA-protected accounts.",
-      "excerpt": "In late November 2026, Swiss cloud provider pCloud confirmed a cyberattack affecting pCloud Pass, exposing a limited number of user email addresses and triggering unauthorized login alerts from an unknown device labeled \"pd.\" While zero-knowledge encrypted passwords and core cloud storage remain safe, users are urged to audit active sessions and update their credentials immediately.",
+      "subtitle": "Swiss cloud provider pCloud confirmed hackers accessed user email addresses and an encrypted copy of pCloud Pass data after triggering login alerts from internal infrastructure.",
+      "excerpt": "In late November 2026, Swiss cloud provider pCloud confirmed a cyberattack targeting pCloud Pass that exposed user email addresses, accessed an encrypted copy of vault data, and triggered unfamiliar \"pd\" login alerts. While Master Passwords and core pCloud Drive storage were not compromised, users face heightened phishing and offline cracking risks if their Master Passphrase is weak.",
       "category": "Technology",
       "author": "Short Study Editorial",
       "publishedAt": "2026-11-29T10:26:00.000Z",
       "updatedAt": "2026-11-29T12:15:13.623Z",
-      "readingTimeMinutes": 3,
+      "readingTimeMinutes": 4,
       "isFeatured": false,
-      "featuredImageUrl": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEizySCkvtf5mXH_3zoxzuk-QyEdUnYmspglEsVYdqRITloUFrUDZCQJcwtQG09teFmXo2IJOknOQb7CXhUpjKjGnadD6TuOIvVWIoWmKcaxb8-1uwf-3AiXZPYCFf2RzDkHNZ06d2Q5OS6AcCV7JHjTACCJH2f5aipC8vllpOwj1dSBYQJtqJ_wDc5nXQwU/s1700-nu-rw-lo-l85-e365/pcloud.jpg",
-      "featuredImageAlt": "pCloud Pass cybersecurity breach alert showing lock icon and security warning notification",
-      "keywords": [],
+      "featuredImageUrl": "https://fartiyal821.github.io/assets/aistudio/pcloud-vault-security.jpg",
+      "featuredImageAlt": "Original encrypted password vault and security alert monitoring illustration for the pCloud Pass incident",
+      "keywords": [
+        "pCloud Pass",
+        "cybersecurity advisory",
+        "password manager breach",
+        "zero-knowledge encryption",
+        "two-factor authentication",
+        "phishing defense"
+      ],
       "searchTokens": []
     }
   ]

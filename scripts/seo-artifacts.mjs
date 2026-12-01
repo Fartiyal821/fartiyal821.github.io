@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import https from 'node:https';
 import path from 'node:path';
 import { CURRICULUM_MODULES } from '../src/data/curriculumData.mjs';
+import { applyNewsEditorialCorrections } from '../src/data/newsEditorialOverrides.mjs';
 
 export const SITE_ORIGIN = 'https://fartiyal821.github.io';
 export const DEFAULT_LOGO_URL = '/assets/aistudio/Minimal_Blue_Coding_Symbol_97742d69.png';
@@ -66,12 +67,12 @@ export const STATIC_ROUTE_DEFS = [
     route: 'coding-notes',
     title: 'Coding Notes & Printable Programming PDFs – Short Study',
     description:
-      'Search and download original programming PDF notes across Python, C, C++, JavaScript, HTML, CSS, SQL, DSA, and Computer Science fundamentals.',
+      'Search and download original programming PDF notes and study structured coding guides across Python, C, C++, Web Development, and Computer Science.',
     changefreq: 'weekly',
     priority: '0.9',
     h1: 'Coding Notes Library',
     summary:
-      'Open concise programming PDFs directly in your browser or download them for offline revision across core languages and computer science topics.'
+      'Open concise programming PDFs directly in your browser or study interactive topic guides with verified code examples below.'
   },
   {
     route: 'news',
@@ -335,7 +336,7 @@ export function normalizeArticleFromFirestoreDoc(doc) {
   const videos = Array.isArray(raw.videos) ? raw.videos : [];
   const sources = Array.isArray(raw.sources) ? raw.sources : [];
 
-  return {
+  const normalizedArticle = {
     id: docId,
     slug,
     title,
@@ -376,6 +377,11 @@ export function normalizeArticleFromFirestoreDoc(doc) {
       rawSocialImage
     }
   };
+
+  return applyNewsEditorialCorrections(normalizedArticle, {
+    toAbsoluteUrl,
+    isStaticBuild: true
+  });
 }
 
 function postJsonNoKeepAlive(endpoint, bodyObj, timeoutMs = 10000) {
@@ -1132,14 +1138,14 @@ function renderHomeStaticMainHtml(publishedArticles) {
         <section>
           <h2>Programming Languages &amp; Core Tracks</h2>
           <ul>
-            <li><a href="/coding-notes/?category=Python">Python</a> — Variables, functions, data structures, OOP, and file handling.</li>
-            <li><a href="/coding-notes/?category=C%20Programming">C Programming</a> — Memory layout, arrays, functions, pointers, and structures.</li>
-            <li><a href="/coding-notes/?category=C%2B%2B">C++</a> — Classes, constructors, RAII, inheritance, and polymorphism.</li>
-            <li><a href="/coding-notes/?category=JavaScript">JavaScript</a> — Modern ES syntax, asynchronous patterns, and DOM safety.</li>
-            <li><a href="/coding-notes/?category=Web%20Development">HTML &amp; CSS</a> — Semantic markup, Flexbox, CSS Grid, and responsive layouts.</li>
-            <li><a href="/coding-notes/?category=SQL">SQL &amp; Databases</a> — Relational modeling, normalization, and structured queries.</li>
-            <li><a href="/coding-notes/?category=Data%20Structures%20and%20Algorithms">Data Structures and Algorithms</a> — Complexity analysis, trees, graphs, sorting, and searching.</li>
-            <li><a href="/coding-notes/?category=Computer%20Science%20Fundamentals">Computer Science Fundamentals</a> — Operating systems, networking protocols, and software engineering.</li>
+            <li><a href="/coding-notes/?category=Python">Python</a> — Variables, functions, data structures, OOP, and downloadable PDF study sheets.</li>
+            <li><a href="/learn/c-programming/">C Programming</a> — Memory layout, arrays, functions, pointers, and structures.</li>
+            <li><a href="/learn/cpp-object-oriented/">C++</a> — Classes, constructors, RAII, inheritance, and polymorphism.</li>
+            <li><a href="/learn/web-development/">JavaScript</a> — Modern ES syntax, asynchronous patterns, and DOM safety.</li>
+            <li><a href="/learn/web-development/">HTML &amp; CSS</a> — Semantic markup, Flexbox, CSS Grid, and responsive layouts.</li>
+            <li><a href="/learn/computer-science-fundamentals/">SQL &amp; Databases</a> — Relational modeling, normalization, and structured queries.</li>
+            <li><a href="/learn/computer-science-fundamentals/">Data Structures and Algorithms</a> — Complexity analysis, trees, graphs, sorting, and searching.</li>
+            <li><a href="/learn/computer-science-fundamentals/">Computer Science Fundamentals</a> — Operating systems, networking protocols, and software engineering.</li>
           </ul>
         </section>
         <section>
@@ -1216,6 +1222,14 @@ function formatCatalogSpecsText(raw) {
 }
 
 function renderCodingNotesStaticMainHtml(codingNotes = []) {
+  const noteCounts = new Map();
+  for (const note of codingNotes) {
+    if (note?.language) {
+      noteCounts.set(note.language, (noteCounts.get(note.language) || 0) + 1);
+    }
+  }
+  const activeSubjects = CODING_SUBJECTS.filter((cat) => (noteCounts.get(cat) || 0) > 0);
+
   const publishedNotesSection =
     codingNotes.length > 0
       ? `<section>
@@ -1235,28 +1249,35 @@ function renderCodingNotesStaticMainHtml(codingNotes = []) {
         </section>`
       : '';
 
+  const activeSubjectsHtml =
+    activeSubjects.length > 0
+      ? `<section>
+          <h2>Available PDF Categories</h2>
+          <ul>${activeSubjects
+            .map(
+              (cat) =>
+                `<li><a href="/coding-notes/?category=${encodeURIComponent(cat)}">${escapeHtml(
+                  cat
+                )} (${noteCounts.get(cat)})</a></li>`
+            )
+            .join('')}</ul>
+        </section>`
+      : '';
+
   return `${renderNavHeaderHtml()}
       <main id="main-content" style="max-width:960px;margin:0 auto;padding:32px 24px">
         ${renderBreadcrumbsHtml([{ label: 'Home', to: '/' }, { label: 'Coding Notes' }])}
         <h1>Coding Notes Library</h1>
-        <p>Open concise programming PDFs directly in your browser or download them for offline revision across core programming languages and computer science subjects.</p>
+        <p>Open concise programming PDFs directly in your browser or study interactive topic guides with verified code examples below.</p>
+        ${activeSubjectsHtml}
         ${publishedNotesSection}
         <section>
           <h2>How to Use Short Study PDFs</h2>
           <ol>
-            <li>Choose a programming language or computer science subject from the topic links below.</li>
+            <li>Choose an available PDF resource or select a programming guide below.</li>
             <li>Open any study PDF directly inside a new browser tab for quick reading, or save the file locally for offline exam and interview revision.</li>
             <li>Pair downloadable PDF sheets with our interactive browser study guides below for line-by-line code explanations and concept checks.</li>
           </ol>
-        </section>
-        <section>
-          <h2>Supported Subjects &amp; Categories</h2>
-          <ul>${CODING_SUBJECTS.map(
-            (cat) =>
-              `<li><a href="/coding-notes/?category=${encodeURIComponent(cat)}">${escapeHtml(
-                cat
-              )}</a></li>`
-          ).join('')}</ul>
         </section>
         <section>
           <h2>Original Programming Study Guides</h2>
@@ -1273,6 +1294,31 @@ function renderCodingNotesStaticMainHtml(codingNotes = []) {
 }
 
 function renderNewsStaticMainHtml(publishedArticles) {
+  const categoryCounts = new Map();
+  for (const a of publishedArticles) {
+    if (a?.category) {
+      categoryCounts.set(a.category, (categoryCounts.get(a.category) || 0) + 1);
+    }
+  }
+  const activeNewsCategories = NEWS_CATEGORIES_LIST.filter(
+    (cat) => (categoryCounts.get(cat) || 0) > 0
+  );
+
+  const topicsSection =
+    activeNewsCategories.length > 0
+      ? `<section>
+          <h2>Available News Topics</h2>
+          <ul>${activeNewsCategories
+            .map(
+              (cat) =>
+                `<li><a href="/news/?category=${encodeURIComponent(cat)}">${escapeHtml(cat)} (${categoryCounts.get(
+                  cat
+                )})</a></li>`
+            )
+            .join('')}</ul>
+        </section>`
+      : '';
+
   const articlesHtml =
     publishedArticles.length > 0
       ? `<section>
@@ -1302,13 +1348,7 @@ function renderNewsStaticMainHtml(publishedArticles) {
         <p>Editorial Coverage · IST (Asia/Kolkata)</p>
         <h1>Short Study News</h1>
         <p>Clear, verified reporting on programming languages, developer tooling, artificial intelligence, cybersecurity, and modern software engineering with transparent source attribution.</p>
-        <section>
-          <h2>News Topics</h2>
-          <ul>${NEWS_CATEGORIES_LIST.map(
-            (cat) =>
-              `<li><a href="/news/?category=${encodeURIComponent(cat)}">${escapeHtml(cat)}</a></li>`
-          ).join('')}</ul>
-        </section>
+        ${topicsSection}
         ${articlesHtml}
         <section>
           <h2>Related Learning Resources</h2>
@@ -1319,6 +1359,16 @@ function renderNewsStaticMainHtml(publishedArticles) {
 }
 
 function renderAffiliateProductsStaticMainHtml(affiliateProducts = []) {
+  const categoryCounts = new Map();
+  for (const p of affiliateProducts) {
+    if (p?.category) {
+      categoryCounts.set(p.category, (categoryCounts.get(p.category) || 0) + 1);
+    }
+  }
+  const activeProductCategories = PRODUCT_CATEGORIES_LIST.filter(
+    (cat) => (categoryCounts.get(cat) || 0) > 0
+  );
+
   const productsSection =
     affiliateProducts.length > 0
       ? `<section>
@@ -1357,6 +1407,17 @@ function renderAffiliateProductsStaticMainHtml(affiliateProducts = []) {
         </section>`
       : '';
 
+  const categoriesSection =
+    activeProductCategories.length > 0
+      ? `<section>
+          <h2>Listed Hardware Categories</h2>
+          <ul>${activeProductCategories
+            .map((cat) => `<li>${escapeHtml(cat)} (${categoryCounts.get(cat)})</li>`)
+            .join('')}</ul>
+          <p>For questions about how we evaluate and disclose recommended gear, visit <a href="/about/">About Short Study</a> or <a href="/contact/">Contact Us</a>.</p>
+        </section>`
+      : '';
+
   return `${renderNavHeaderHtml()}
       <main id="main-content" style="max-width:960px;margin:0 auto;padding:32px 24px">
         ${renderBreadcrumbsHtml([{ label: 'Home', to: '/' }, { label: 'Affiliate Products' }])}
@@ -1371,11 +1432,7 @@ function renderAffiliateProductsStaticMainHtml(affiliateProducts = []) {
           <h2>Selection Criteria &amp; Editorial Standards</h2>
           <p>Every product featured on Short Study is selected with coding students, self-taught programmers, and developers in mind. We emphasize ergonomic durability, Linux/macOS/Windows compatibility, battery longevity, and genuine study utility. We do not accept paid placements or publish unverified claims.</p>
         </section>
-        <section>
-          <h2>Hardware &amp; Tool Categories</h2>
-          <ul>${PRODUCT_CATEGORIES_LIST.map((cat) => `<li>${escapeHtml(cat)}</li>`).join('')}</ul>
-          <p>For questions about how we evaluate and disclose recommended gear, visit <a href="/about/">About Short Study</a> or <a href="/contact/">Contact Us</a>.</p>
-        </section>
+        ${categoriesSection}
       </main>
       ${renderFooterFallbackHtml()}`;
 }
@@ -1438,7 +1495,7 @@ function renderContactStaticMainHtml() {
 }
 
 function renderLegalStaticMainHtml(route) {
-  const effectiveDate = '<p>Effective Date: November 23, 2026</p>';
+  const effectiveDate = '<p>Effective Date: December 1, 2026</p>';
   let body = '';
 
   if (route === 'privacy-policy') {
@@ -1452,16 +1509,16 @@ function renderLegalStaticMainHtml(route) {
         <section>
           <h2>2. Information Collected</h2>
           <ul>
-            <li><strong>Contact Form Submissions:</strong> When you submit an inquiry via our Contact Us form, we collect your name, email address, subject, and message solely to respond to your request.</li>
-            <li><strong>Technical &amp; Server Logs:</strong> Our hosting and server infrastructure automatically receives standard request metadata such as your IP address, browser user agent, referring URL, and timestamps for security, rate limiting, and reliability.</li>
-            <li><strong>Consent &amp; Preference Storage:</strong> Your cookie preference selections are stored locally in your browser so we remember your privacy choices across visits.</li>
+            <li><strong>Contact Form Submissions:</strong> When you submit an inquiry via our Contact Us form, we collect your name, email address, subject, and message and store them in our administrative inbox (Google Cloud Firestore <code>contact_messages</code>) solely so an administrator can review and reply to your request. Contact form submissions are not sent via an automated newsletter or external email relay.</li>
+            <li><strong>Technical &amp; Server Logs:</strong> Our static host (GitHub Pages) and connected third-party services automatically process standard request metadata such as your IP address, browser user agent, referring URL, and timestamps for security, rate limiting, and reliability.</li>
+            <li><strong>Consent &amp; Preference Storage:</strong> Your cookie preference selections are saved locally in your browser under <code>shortstudy_cookie_consent_v1</code> so we remember your privacy choices across visits.</li>
             <li><strong>Administrator Authentication:</strong> Authorized administrators signing into the private management dashboard authenticate via Google Firebase Authentication. Ordinary public visitors do not need an account to browse or download study notes.</li>
           </ul>
         </section>
         <section>
           <h2>3. Cookies, Analytics &amp; Third-Party Advertising (Google AdSense)</h2>
-          <p>Short Study uses essential local storage and cookies to operate securely and remember your consent settings. Non-essential analytics or advertising scripts are not active unless configured by the site publisher and enabled with your consent through our cookie preferences interface.</p>
-          <p>If and when Google AdSense or similar third-party advertising services are enabled on this site, third-party vendors, including Google, use cookies to serve ads based on prior visits to this website or other websites.</p>
+          <p>Short Study currently runs <strong>no active Google Analytics measurement tag</strong> and <strong>no active Google AdSense ad scripts</strong> on public pages. Non-essential analytics and advertising scripts remain inactive unless explicitly configured by the publisher after review and enabled with your consent.</p>
+          <p>If Google AdSense is enabled on this site following approval, third-party vendors, including Google, use cookies to serve ads based on prior visits to this website or other websites. Where required for visitors in the EEA, the UK, or Switzerland, Short Study will deploy a Google-certified Consent Management Platform (CMP) integrated with the IAB Transparency and Consent Framework before personalized ads are served.</p>
           <ul>
             <li>Opt out of personalized advertising via Google Ads Settings: <a href="https://adssettings.google.com/" rel="noopener noreferrer">https://adssettings.google.com/</a></li>
             <li>Opt out of third-party vendor cookies for personalized advertising: <a href="https://www.aboutads.info/" rel="noopener noreferrer">https://www.aboutads.info/</a></li>
@@ -1469,8 +1526,9 @@ function renderLegalStaticMainHtml(route) {
           </ul>
         </section>
         <section>
-          <h2>4. Third-Party Services &amp; Affiliate Links</h2>
-          <p>Short Study uses Google Firebase (Cloud Firestore and Firebase Authentication) to store and serve educational catalog records securely. Additionally, our Affiliate Products page contains outbound links to third-party merchants whose own privacy policies govern your browsing once you leave Short Study.</p>
+          <h2>4. Third-Party Services, Media Embeds &amp; Affiliate Links</h2>
+          <p>Short Study relies on GitHub Pages for static website delivery, Google Firebase (Cloud Firestore and Firebase Authentication) for educational catalog records and contact inquiry storage, and Google Fonts for web typography. Downloadable coding notes may open via Google Drive when selected, and optional video embeds load only on user click.</p>
+          <p>Additionally, our Affiliate Products page contains outbound <code>rel="sponsored nofollow noopener noreferrer"</code> links to external merchants whose own privacy policies govern your browsing once you leave Short Study.</p>
         </section>
         <section>
           <h2>5. Data Retention &amp; Your Rights</h2>
@@ -1547,9 +1605,9 @@ function renderLegalStaticMainHtml(route) {
         <section>
           <h2>2. Categories Used on Short Study</h2>
           <ul>
-            <li><strong>Essential Storage:</strong> Required to store your consent preferences and maintain security for authenticated administrative sessions.</li>
-            <li><strong>Analytics &amp; Performance (Optional):</strong> Only activated if you consent, helping us understand which programming guides are most helpful.</li>
-            <li><strong>Advertising Cookies (Optional):</strong> When ad services such as Google AdSense are active and consented to, third-party ad cookies may deliver relevant ads and measure ad effectiveness.</li>
+            <li><strong>Essential Browser Storage:</strong> Stores your consent state locally under <code>shortstudy_cookie_consent_v1</code> and maintains session security for authenticated administrative access.</li>
+            <li><strong>Analytics &amp; Performance (Currently Inactive):</strong> No analytics tracking script is currently active on public pages. If enabled in the future, it will require consent where applicable.</li>
+            <li><strong>Advertising Cookies (Currently Inactive):</strong> No third-party advertising scripts are currently running on public pages. If Google AdSense is enabled later, third-party ad cookies will respect your preferences and applicable EEA/UK/Switzerland CMP rules.</li>
           </ul>
         </section>
         <section>
@@ -1652,9 +1710,11 @@ function renderLearnGuideStaticMainHtml(mod) {
           ${refsHtml}
           <section style="margin-top:32px">
             <h2>Related Learning Resources</h2>
-            <p><a href="/coding-notes/?category=${encodeURIComponent(
-              mod.category
-            )}">Check downloadable PDFs for ${escapeHtml(mod.category)}</a></p>
+            <p>${
+              mod.category === 'Python'
+                ? '<a href="/coding-notes/?category=Python">Open downloadable Python PDF notes</a>'
+                : '<a href="/coding-notes/">Browse Coding Notes PDF library</a>'
+            }</p>
             <ul>${relatedGuides
               .map(
                 (other) =>
@@ -2382,7 +2442,11 @@ export async function generateAllSeoArtifacts({
   // Hygiene: Strip workspace Paste_* debug logs and unreferenced screenshots from deployed buildDir/assets/aistudio
   const builtAiStudioAssets = path.resolve(buildDir, 'assets', 'aistudio');
   if (fs.existsSync(builtAiStudioAssets)) {
-    const keepFiles = new Set(['Minimal_Blue_Coding_Symbol_97742d69.png', 'logo-64.png']);
+    const keepFiles = new Set([
+      'Minimal_Blue_Coding_Symbol_97742d69.png',
+      'logo-64.png',
+      'pcloud-vault-security.jpg'
+    ]);
     for (const entry of fs.readdirSync(builtAiStudioAssets)) {
       if (entry.startsWith('Paste_') || !keepFiles.has(entry)) {
         fs.rmSync(path.resolve(builtAiStudioAssets, entry), { force: true, recursive: true });

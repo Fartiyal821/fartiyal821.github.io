@@ -112,7 +112,7 @@ function renderInlineText(text: string): ReactNode[] {
             href={url}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[#06B6D4] underline underline-offset-4 hover:text-cyan-200 transition-colors"
+            className="text-[#06B6D4] underline underline-offset-4 hover:text-cyan-200 transition-colors break-words"
           >
             {label}
           </a>
@@ -130,7 +130,7 @@ function renderInlineText(text: string): ReactNode[] {
       nodes.push(
         <code
           key={`c-${keyIdx++}`}
-          className="rounded border border-white/10 bg-[#090F1C] px-1.5 py-0.5 font-mono text-[0.875em] text-cyan-200"
+          className="rounded border border-white/10 bg-[#090F1C] px-1.5 py-0.5 font-mono text-[0.875em] text-cyan-200 break-words"
         >
           {token.slice(1, -1)}
         </code>
@@ -615,7 +615,7 @@ export function NewsArticleRenderer({
       )}
 
       {/* Article Body Content (Optimal editorial reading column) */}
-      <div className="mx-auto mt-8 max-w-[70ch]">
+      <div className="mx-auto mt-8 max-w-[70ch] min-w-0 break-words">
         {/* Lead Summary */}
         <p className="text-lg leading-[1.7] font-medium text-[#E5E7EB] border-b border-white/[0.08] pb-6 mb-6">
           {article.excerpt}

@@ -114,7 +114,7 @@ export function HeroCodeExplorer() {
         <div
           role="tablist"
           aria-label="Code language examples"
-          className="grid grid-cols-4 sm:flex items-center gap-1 rounded-lg bg-[#030712] p-1"
+          className="grid grid-cols-2 sm:flex items-center gap-1 rounded-lg bg-[#030712] p-1"
         >
           {SNIPPETS.map((tab) => {
             const selected = activeId === tab.id;

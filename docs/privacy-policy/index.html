@@ -22,14 +22,14 @@
         rel="stylesheet"
       />
     </noscript>
-    <script type="module" crossorigin src="/assets/index-Brxx9Nvh.js"></script>
+    <script type="module" crossorigin src="/assets/index-BVaJ7lOK.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-WkwZ5CU-.js">
     <link rel="modulepreload" crossorigin href="/assets/icons-vendor-Cyis4hPF.js">
-    <link rel="modulepreload" crossorigin href="/assets/react-vendor-BBNIjfgE.js">
+    <link rel="modulepreload" crossorigin href="/assets/react-vendor-grfIZe8g.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-auth-CMCWTtuW.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-core-CCPh3lJV.js">
     <link rel="modulepreload" crossorigin href="/assets/firebase-firestore-DbZfWLYO.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-CUlrP_xI.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-43nt34Jw.css">
       <title>Privacy Policy &amp; Ad Disclosures – Short Study</title>
     <meta name="description" content="Privacy Policy explaining how Short Study handles contact inquiries, essential storage, Firebase services, Google AdSense cookies, and privacy rights." />
     <meta name="robots" content="index, follow" />
@@ -63,7 +63,7 @@
           <nav aria-label="Breadcrumb" style="font-size:0.875rem;margin-bottom:16px"><a href="/">Home</a> / <span>Privacy Policy</span></nav>
           
         <h1>Privacy Policy</h1>
-        <p>Effective Date: November 23, 2026</p>
+        <p>Effective Date: December 1, 2026</p>
         <section>
           <h2>1. Overview</h2>
           <p>Short Study respects your privacy and is committed to explaining clearly what information may be processed when you visit our educational platform, download programming notes, or contact us.</p>
@@ -71,16 +71,16 @@
         <section>
           <h2>2. Information Collected</h2>
           <ul>
-            <li><strong>Contact Form Submissions:</strong> When you submit an inquiry via our Contact Us form, we collect your name, email address, subject, and message solely to respond to your request.</li>
-            <li><strong>Technical &amp; Server Logs:</strong> Our hosting and server infrastructure automatically receives standard request metadata such as your IP address, browser user agent, referring URL, and timestamps for security, rate limiting, and reliability.</li>
-            <li><strong>Consent &amp; Preference Storage:</strong> Your cookie preference selections are stored locally in your browser so we remember your privacy choices across visits.</li>
+            <li><strong>Contact Form Submissions:</strong> When you submit an inquiry via our Contact Us form, we collect your name, email address, subject, and message and store them in our administrative inbox (Google Cloud Firestore <code>contact_messages</code>) solely so an administrator can review and reply to your request. Contact form submissions are not sent via an automated newsletter or external email relay.</li>
+            <li><strong>Technical &amp; Server Logs:</strong> Our static host (GitHub Pages) and connected third-party services automatically process standard request metadata such as your IP address, browser user agent, referring URL, and timestamps for security, rate limiting, and reliability.</li>
+            <li><strong>Consent &amp; Preference Storage:</strong> Your cookie preference selections are saved locally in your browser under <code>shortstudy_cookie_consent_v1</code> so we remember your privacy choices across visits.</li>
             <li><strong>Administrator Authentication:</strong> Authorized administrators signing into the private management dashboard authenticate via Google Firebase Authentication. Ordinary public visitors do not need an account to browse or download study notes.</li>
           </ul>
         </section>
         <section>
           <h2>3. Cookies, Analytics &amp; Third-Party Advertising (Google AdSense)</h2>
-          <p>Short Study uses essential local storage and cookies to operate securely and remember your consent settings. Non-essential analytics or advertising scripts are not active unless configured by the site publisher and enabled with your consent through our cookie preferences interface.</p>
-          <p>If and when Google AdSense or similar third-party advertising services are enabled on this site, third-party vendors, including Google, use cookies to serve ads based on prior visits to this website or other websites.</p>
+          <p>Short Study currently runs <strong>no active Google Analytics measurement tag</strong> and <strong>no active Google AdSense ad scripts</strong> on public pages. Non-essential analytics and advertising scripts remain inactive unless explicitly configured by the publisher after review and enabled with your consent.</p>
+          <p>If Google AdSense is enabled on this site following approval, third-party vendors, including Google, use cookies to serve ads based on prior visits to this website or other websites. Where required for visitors in the EEA, the UK, or Switzerland, Short Study will deploy a Google-certified Consent Management Platform (CMP) integrated with the IAB Transparency and Consent Framework before personalized ads are served.</p>
           <ul>
             <li>Opt out of personalized advertising via Google Ads Settings: <a href="https://adssettings.google.com/" rel="noopener noreferrer">https://adssettings.google.com/</a></li>
             <li>Opt out of third-party vendor cookies for personalized advertising: <a href="https://www.aboutads.info/" rel="noopener noreferrer">https://www.aboutads.info/</a></li>
@@ -88,8 +88,9 @@
           </ul>
         </section>
         <section>
-          <h2>4. Third-Party Services &amp; Affiliate Links</h2>
-          <p>Short Study uses Google Firebase (Cloud Firestore and Firebase Authentication) to store and serve educational catalog records securely. Additionally, our Affiliate Products page contains outbound links to third-party merchants whose own privacy policies govern your browsing once you leave Short Study.</p>
+          <h2>4. Third-Party Services, Media Embeds &amp; Affiliate Links</h2>
+          <p>Short Study relies on GitHub Pages for static website delivery, Google Firebase (Cloud Firestore and Firebase Authentication) for educational catalog records and contact inquiry storage, and Google Fonts for web typography. Downloadable coding notes may open via Google Drive when selected, and optional video embeds load only on user click.</p>
+          <p>Additionally, our Affiliate Products page contains outbound <code>rel="sponsored nofollow noopener noreferrer"</code> links to external merchants whose own privacy policies govern your browsing once you leave Short Study.</p>
         </section>
         <section>
           <h2>5. Data Retention &amp; Your Rights</h2>

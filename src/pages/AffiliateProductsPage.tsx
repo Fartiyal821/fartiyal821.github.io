@@ -28,6 +28,19 @@ export function AffiliateProductsPage() {
     return () => unsub();
   }, []);
 
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of products) {
+      counts.set(p.category, (counts.get(p.category) || 0) + 1);
+    }
+    return counts;
+  }, [products]);
+
+  const populatedCategories = useMemo(
+    () => PRODUCT_CATEGORIES.filter((cat) => (categoryCounts.get(cat) || 0) > 0),
+    [categoryCounts]
+  );
+
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return products.filter((p) => {
@@ -122,31 +135,34 @@ export function AffiliateProductsPage() {
             />
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Product categories"
-            className="-mx-5 px-5 md:mx-0 md:px-0 flex overflow-x-auto no-scrollbar md:flex-wrap items-center gap-2 border-b border-white/[0.06] pb-5 md:pb-6"
-          >
-            {['All', ...PRODUCT_CATEGORIES].map((cat) => {
-              const active = selectedCategory === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`shrink-0 rounded-lg px-3.5 py-2 md:px-3 md:py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-[#6366F1] text-white'
-                      : 'bg-[#111827] text-[#9CA3AF] border border-white/[0.08] hover:text-[#F9FAFB] hover:border-white/20'
-                  }`}
-                >
-                  {cat}
-                </button>
-              );
-            })}
-          </div>
+          {populatedCategories.length > 0 && (
+            <div
+              role="tablist"
+              aria-label="Available product categories"
+              className="-mx-5 px-5 md:mx-0 md:px-0 flex overflow-x-auto no-scrollbar md:flex-wrap items-center gap-2 border-b border-white/[0.06] pb-5 md:pb-6"
+            >
+              {['All', ...populatedCategories].map((cat) => {
+                const active = selectedCategory === cat;
+                const count = cat === 'All' ? products.length : categoryCounts.get(cat) || 0;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`shrink-0 rounded-lg px-3.5 py-2 md:px-3 md:py-1.5 text-xs font-medium transition-colors whitespace-nowrap tabular-nums ${
+                      active
+                        ? 'bg-[#6366F1] text-white'
+                        : 'bg-[#111827] text-[#9CA3AF] border border-white/[0.08] hover:text-[#F9FAFB] hover:border-white/20'
+                    }`}
+                  >
+                    {cat} ({count})
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Product List */}

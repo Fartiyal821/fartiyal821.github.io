@@ -17,18 +17,44 @@ import { fetchPublishedNewsPage } from '../services/repository';
 import { NEWS_CATEGORIES, SITE_ORIGIN, type NewsArticle, type NewsCategory } from '../types';
 
 const LANGUAGE_TRACKS = [
-  { name: 'Python', summary: 'Variables, functions, data structures, OOP, and file handling.' },
-  { name: 'C Programming', summary: 'Memory layout, arrays, functions, pointers, and structures.' },
-  { name: 'C++', summary: 'Classes, constructors, RAII, inheritance, and polymorphism.' },
-  { name: 'JavaScript', summary: 'Modern ES syntax, asynchronous patterns, and DOM safety.' },
-  { name: 'HTML & CSS', summary: 'Semantic markup, Flexbox, CSS Grid, and responsive layouts.' },
-  { name: 'SQL & Databases', summary: 'Relational modeling, normalization, and structured queries.' },
+  {
+    name: 'Python',
+    to: '/coding-notes?category=Python',
+    summary: 'Variables, functions, data structures, OOP, and downloadable PDF study sheets.'
+  },
+  {
+    name: 'C Programming',
+    to: '/learn/c-programming',
+    summary: 'Memory layout, arrays, functions, pointers, and structures.'
+  },
+  {
+    name: 'C++',
+    to: '/learn/cpp-object-oriented',
+    summary: 'Classes, constructors, RAII, inheritance, and polymorphism.'
+  },
+  {
+    name: 'JavaScript',
+    to: '/learn/web-development',
+    summary: 'Modern ES syntax, asynchronous patterns, and DOM safety.'
+  },
+  {
+    name: 'HTML & CSS',
+    to: '/learn/web-development',
+    summary: 'Semantic markup, Flexbox, CSS Grid, and responsive layouts.'
+  },
+  {
+    name: 'SQL & Databases',
+    to: '/learn/computer-science-fundamentals',
+    summary: 'Relational modeling, normalization, and structured queries.'
+  },
   {
     name: 'Data Structures and Algorithms',
+    to: '/learn/computer-science-fundamentals',
     summary: 'Complexity analysis, trees, graphs, sorting, and searching.'
   },
   {
     name: 'Computer Science Fundamentals',
+    to: '/learn/computer-science-fundamentals',
     summary: 'Operating systems, networking protocols, and software engineering.'
   }
 ];
@@ -271,7 +297,7 @@ export function HomePage() {
             {LANGUAGE_TRACKS.map((track) => (
               <Link
                 key={track.name}
-                to={`/coding-notes?category=${encodeURIComponent(track.name)}`}
+                to={track.to}
                 className="group rounded-xl border border-white/[0.08] bg-[#111827] p-5 sm:p-6 transition-colors hover:border-indigo-500/40"
               >
                 <div className="flex items-center justify-between gap-2">

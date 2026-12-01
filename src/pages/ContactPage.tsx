@@ -263,14 +263,19 @@ export function ContactPage() {
                 </div>
               )}
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-[#6366F1] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-60"
-              >
-                <Send className="h-4 w-4" />
-                <span>{submitting ? 'Sending...' : 'Submit Message'}</span>
-              </button>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-[#6366F1] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-500 disabled:opacity-60"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>{submitting ? 'Sending...' : 'Submit Message'}</span>
+                </button>
+                <p className="text-[11px] leading-snug text-[#9CA3AF]">
+                  Submissions are stored securely for administrator review and email follow-up.
+                </p>
+              </div>
             </form>
           </div>
         </div>

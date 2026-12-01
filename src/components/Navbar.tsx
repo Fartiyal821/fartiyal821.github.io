@@ -94,7 +94,7 @@ export function Navbar() {
         <nav
           id="mobile-navigation-drawer"
           aria-label="Mobile navigation"
-          className="lg:hidden border-b border-white/[0.08] bg-[#090F1C]/98 backdrop-blur-md px-5 py-5 space-y-1.5 shadow-2xl"
+          className="lg:hidden max-h-[calc(100vh-4rem)] overflow-y-auto border-b border-white/[0.08] bg-[#090F1C]/98 backdrop-blur-md px-5 py-5 space-y-1.5 shadow-2xl"
         >
           {NAV_LINKS.map((item) => (
             <NavLink

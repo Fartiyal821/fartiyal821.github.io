@@ -51,7 +51,7 @@ function PolicyShell({
           <h1 className="font-display text-3xl font-bold tracking-tight text-[#F9FAFB] sm:text-4xl">
             {title}
           </h1>
-          <p className="mt-2 text-xs text-[#9CA3AF]">Effective Date: November 23, 2026</p>
+          <p className="mt-2 text-xs text-[#9CA3AF]">Effective Date: December 1, 2026</p>
         </header>
         <div className="space-y-8 text-sm sm:text-base leading-relaxed text-[#D1D5DB] break-words">
           {children}
@@ -90,18 +90,22 @@ export function PrivacyPolicyPage() {
           <li>
             <strong className="text-[#F9FAFB]">Contact Form Submissions:</strong> When you submit an
             inquiry via our Contact Us form, we collect your name, email address, subject, and
-            message solely to respond to your request.
+            message and store them in our administrative inbox (Google Cloud Firestore{' '}
+            <code>contact_messages</code>) solely so an administrator can review and reply to your
+            request. Contact form submissions are not sent via an automated newsletter or external
+            email relay.
           </li>
           <li>
-            <strong className="text-[#F9FAFB]">Technical &amp; Server Logs:</strong> Our hosting and
-            server infrastructure automatically receives standard request metadata such as your IP
-            address, browser user agent, referring URL, and timestamps for security, rate limiting,
-            and reliability.
+            <strong className="text-[#F9FAFB]">Technical &amp; Server Logs:</strong> Our static host
+            (GitHub Pages) and connected third-party services automatically process standard request
+            metadata such as your IP address, browser user agent, referring URL, and timestamps for
+            security, rate limiting, and reliability.
           </li>
           <li>
             <strong className="text-[#F9FAFB]">Consent &amp; Preference Storage:</strong> Your
-            cookie preference selections are stored locally in your browser so we remember your
-            privacy choices across visits.
+            cookie preference selections are saved locally in your browser under{' '}
+            <code>shortstudy_cookie_consent_v1</code> so we remember your privacy choices across
+            visits.
           </li>
           <li>
             <strong className="text-[#F9FAFB]">Administrator Authentication:</strong> Authorized
@@ -117,17 +121,19 @@ export function PrivacyPolicyPage() {
           3. Cookies, Analytics &amp; Third-Party Advertising (Google AdSense)
         </h2>
         <p>
-          Short Study uses essential local storage and cookies to operate securely and remember your
-          consent settings. Non-essential analytics or advertising scripts are not active unless
-          configured by the site publisher and enabled with your consent through our cookie
-          preferences interface.
+          Short Study currently runs <strong>no active Google Analytics measurement tag</strong> and{' '}
+          <strong>no active Google AdSense ad scripts</strong> on public pages. Non-essential
+          analytics and advertising scripts remain inactive unless explicitly configured by the
+          publisher after review and enabled with your consent.
         </p>
         <p>
-          If and when Google AdSense or similar third-party advertising services are enabled on
-          this site, third-party vendors, including Google, use cookies to serve ads based on a
-          user&apos;s prior visits to this website or other websites. Google&apos;s use of
-          advertising cookies enables it and its partners to serve ads to users based on their visit
-          to Short Study and/or other sites on the Internet.
+          If Google AdSense is enabled on this site following approval, third-party vendors,
+          including Google, use cookies to serve ads based on a user&apos;s prior visits to this
+          website or other websites. Google&apos;s use of advertising cookies enables it and its
+          partners to serve ads to users based on their visit to Short Study and/or other sites on
+          the Internet. Where required for visitors in the EEA, the UK, or Switzerland, Short Study
+          will deploy a Google-certified Consent Management Platform (CMP) integrated with the IAB
+          Transparency and Consent Framework before personalized ads are served.
         </p>
         <ul className="list-disc pl-5 space-y-1.5 text-[#9CA3AF]">
           <li>
@@ -173,12 +179,21 @@ export function PrivacyPolicyPage() {
 
       <section className="space-y-3">
         <h2 className="font-display text-xl font-bold text-[#F9FAFB]">
-          4. Third-Party Services &amp; Affiliate Links
+          4. Third-Party Services, Media Embeds &amp; Affiliate Links
         </h2>
         <p>
-          Short Study uses Google Firebase (Cloud Firestore and Firebase Authentication) to store and
-          serve educational catalog records securely. Additionally, our Affiliate Products page
-          contains outbound links to third-party merchants. Once you leave Short Study via an
+          Short Study relies on <strong className="text-[#F9FAFB]">GitHub Pages</strong> for static
+          website delivery, <strong className="text-[#F9FAFB]">Google Firebase</strong> (Cloud
+          Firestore and Firebase Authentication) for educational catalog records and contact inquiry
+          storage, and <strong className="text-[#F9FAFB]">Google Fonts</strong> for web typography.
+          Downloadable coding notes may be previewed or downloaded via{' '}
+          <strong className="text-[#F9FAFB]">Google Drive</strong> when you click Preview, Open, or
+          Download, and optional video embeds load only after you click the video player.
+        </p>
+        <p>
+          Additionally, our Affiliate Products page contains outbound{' '}
+          <code>rel=&quot;sponsored nofollow noopener noreferrer&quot;</code> links to external
+          merchants (such as Amazon India via partner links). Once you leave Short Study via an
           outbound link, the destination merchant&apos;s own privacy policy and cookie practices
           govern your browsing session.
         </p>
@@ -418,17 +433,20 @@ export function CookiePolicyPage() {
         </h2>
         <ul className="list-disc pl-5 space-y-2 text-[#9CA3AF]">
           <li>
-            <strong className="text-[#F9FAFB]">Essential Storage:</strong> Required to store your
-            consent preferences and maintain security for authenticated administrative sessions.
+            <strong className="text-[#F9FAFB]">Essential Browser Storage:</strong> Stores your
+            consent state locally under <code>shortstudy_cookie_consent_v1</code> and maintains
+            session security for authenticated administrative access.
           </li>
           <li>
-            <strong className="text-[#F9FAFB]">Analytics &amp; Performance (Optional):</strong> Only
-            activated if you consent, helping us understand which programming guides are most helpful.
+            <strong className="text-[#F9FAFB]">Analytics &amp; Performance (Currently Inactive):</strong>{' '}
+            No analytics tracking script is currently active on public pages. If enabled in the
+            future, it will require consent where applicable.
           </li>
           <li>
-            <strong className="text-[#F9FAFB]">Advertising Cookies (Optional):</strong> When ad
-            services such as Google AdSense are active and consented to, third-party ad cookies may
-            deliver relevant ads and measure ad effectiveness.
+            <strong className="text-[#F9FAFB]">Advertising Cookies (Currently Inactive):</strong> No
+            third-party advertising scripts are currently running on public pages. If Google AdSense
+            is enabled later, third-party ad cookies will respect your preferences and applicable
+            EEA/UK/Switzerland CMP rules.
           </li>
         </ul>
       </section>

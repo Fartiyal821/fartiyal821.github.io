@@ -451,3 +451,178 @@ test('renderStaticRouteHtml enforces single canonical, absolute social image, XS
   assert.ok(!rendered.includes('</script><script>alert(1)'));
   assert.ok(rendered.includes('<main><h1>Test Heading</h1></main>'));
 });
+
+test('normalizeArticleFromFirestoreDoc applies verified pCloud editorial/image corrections without altering other articles', () => {
+  const pcloudDoc = {
+    name: 'projects/shortstudy-notes/databases/db/documents/news/news-1795947993724-8lvyy3',
+    updateTime: '2026-11-29T10:00:00Z',
+    fields: {
+      status: { stringValue: 'published' },
+      slug: { stringValue: 'pcloud-pass-cyberattack-email-exposure-login-alerts' },
+      title: { stringValue: 'pCloud Pass Hit by Cyberattack, Exposing User Emails and Triggering Rogue Login Alerts' },
+      excerpt: { stringValue: 'Old unverified excerpt.' },
+      category: { stringValue: 'Technology' },
+      author: { stringValue: 'Gaurav Fartiyal' },
+      readingTimeMinutes: { integerValue: '5' },
+      publishedAt: { timestampValue: '2026-11-29T08:00:00Z' },
+      updatedAt: { timestampValue: '2026-11-29T09:00:00Z' },
+      featuredImage: {
+        mapValue: {
+          fields: {
+            url: { stringValue: 'https://blogger.googleusercontent.com/img/b/example-unverified.jpg' },
+            alt: { stringValue: 'Old alt' },
+            credit: { stringValue: 'Short Study Editorial / Tech Desk' }
+          }
+        }
+      },
+      keywords: { arrayValue: { values: [{ stringValue: 'pCloud' }] } }
+    }
+  };
+
+  const normalizedPcloud = normalizeArticleFromFirestoreDoc(pcloudDoc);
+  assert.ok(normalizedPcloud);
+  assert.equal(
+    normalizedPcloud.featuredImage.url,
+    'https://fartiyal821.github.io/assets/aistudio/pcloud-vault-security.jpg'
+  );
+  assert.equal(normalizedPcloud.seo.socialImage, 'https://fartiyal821.github.io/assets/aistudio/pcloud-vault-security.jpg');
+  assert.equal(normalizedPcloud.featuredImage.credit, 'Short Study Original Illustration');
+  assert.ok(!normalizedPcloud.featuredImage.url.includes('blogger.googleusercontent.com'));
+  assert.equal(normalizedPcloud.sources.length, 3);
+  assert.ok(normalizedPcloud.sources.some((s: { name: string }) => s.name === 'SecurityWeek'));
+  assert.ok(normalizedPcloud.sources.some((s: { name: string }) => s.name === 'BleepingComputer'));
+  assert.ok(normalizedPcloud.sources.some((s: { name: string }) => s.name === 'The Hacker News'));
+
+  // Unrelated doc must remain untouched
+  const otherDoc = makeFirestoreDoc(2);
+  const normalizedOther = normalizeArticleFromFirestoreDoc(otherDoc);
+  assert.ok(normalizedOther);
+  assert.equal(
+    normalizedOther.featuredImage.url,
+    'https://fartiyal821.github.io/assets/aistudio/Minimal_Blue_Coding_Symbol_97742d69.png'
+  );
+});
+
+test('generateAllSeoArtifacts prunes empty category filters and embeds verified pCloud article & policy disclosures', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'shortstudy-pruning-test-'));
+  try {
+    const publicDir = path.join(tempRoot, 'public');
+    const outDir = path.join(tempRoot, 'dist');
+    fs.mkdirSync(publicDir, { recursive: true });
+    fs.mkdirSync(outDir, { recursive: true });
+
+    fs.writeFileSync(
+      path.join(tempRoot, 'firebase-applet-config.json'),
+      JSON.stringify({ projectId: 'shortstudy-notes', firestoreDatabaseId: 'db', apiKey: 'fake' }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(outDir, 'index.html'),
+      '<!doctype html><html><head><title>Short Study</title></head><body><div id="root"></div></body></html>',
+      'utf8'
+    );
+
+    const pcloudDoc = {
+      name: 'projects/shortstudy-notes/databases/db/documents/news/news-1795947993724-8lvyy3',
+      updateTime: '2026-11-29T10:00:00Z',
+      fields: {
+        status: { stringValue: 'published' },
+        slug: { stringValue: 'pcloud-pass-cyberattack-email-exposure-login-alerts' },
+        title: { stringValue: 'pCloud Pass Hit by Cyberattack, Exposing User Emails and Triggering Rogue Login Alerts' },
+        excerpt: { stringValue: 'Unverified excerpt.' },
+        category: { stringValue: 'Technology' },
+        author: { stringValue: 'Gaurav Fartiyal' },
+        readingTimeMinutes: { integerValue: '5' },
+        publishedAt: { timestampValue: '2026-11-29T08:00:00Z' },
+        updatedAt: { timestampValue: '2026-11-29T09:00:00Z' },
+        featuredImage: {
+          mapValue: {
+            fields: {
+              url: { stringValue: 'https://blogger.googleusercontent.com/img/b/example.jpg' },
+              alt: { stringValue: 'Old alt' },
+              credit: { stringValue: 'Short Study Editorial / Tech Desk' }
+            }
+          }
+        }
+      }
+    };
+
+    const pythonNoteDoc = {
+      name: 'projects/shortstudy-notes/databases/db/documents/coding_notes/note-1',
+      updateTime: '2026-11-29T10:00:00Z',
+      fields: {
+        isPublished: { booleanValue: true },
+        title: { stringValue: 'Python Basics' },
+        language: { stringValue: 'Python' },
+        description: { stringValue: 'Concise Python notes.' },
+        fileUrl: { stringValue: '/pdfs/python-basics.pdf' }
+      }
+    };
+
+    const keyboardProductDoc = {
+      name: 'projects/shortstudy-notes/databases/db/documents/affiliate_products/prod-1',
+      updateTime: '2026-11-29T10:00:00Z',
+      fields: {
+        isPublished: { booleanValue: true },
+        name: { stringValue: 'Zebronics Keyboard Combo' },
+        category: { stringValue: 'Keyboards and Mice' },
+        description: { stringValue: 'Everyday wired keyboard and mouse combo.' },
+        affiliateUrl: { stringValue: 'https://example.com/keyboard' },
+        disclosureStatus: { booleanValue: true }
+      }
+    };
+
+    const result = await generateAllSeoArtifacts({
+      rootDir: tempRoot,
+      outDir: 'dist',
+      requireCompleteSitemap: true,
+      fetchImpl: async (_url: unknown, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body || '{}'));
+        const collectionId = body.structuredQuery?.from?.[0]?.collectionId;
+        if (collectionId === 'news') {
+          return new Response(JSON.stringify([{ document: pcloudDoc }]), { status: 200 });
+        }
+        if (collectionId === 'coding_notes') {
+          return new Response(JSON.stringify([{ document: pythonNoteDoc }]), { status: 200 });
+        }
+        if (collectionId === 'affiliate_products') {
+          return new Response(JSON.stringify([{ document: keyboardProductDoc }]), { status: 200 });
+        }
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+    });
+
+    assert.equal(result.status, 'COMPLETE');
+
+    const codingNotesHtml = fs.readFileSync(path.join(outDir, 'coding-notes', 'index.html'), 'utf8');
+    assert.ok(codingNotesHtml.includes('Python (1)'));
+    assert.ok(!codingNotesHtml.includes('?category=Java"'));
+    assert.ok(!codingNotesHtml.includes('?category=CSS"'));
+
+    const newsIndexHtml = fs.readFileSync(path.join(outDir, 'news', 'index.html'), 'utf8');
+    assert.ok(newsIndexHtml.includes('Technology (1)'));
+    assert.ok(!newsIndexHtml.includes('?category=Startups"'));
+
+    const productsHtml = fs.readFileSync(path.join(outDir, 'affiliate-products', 'index.html'), 'utf8');
+    assert.ok(productsHtml.includes('Keyboards and Mice (1)'));
+    assert.ok(!productsHtml.includes('Audio Equipment'));
+
+    const pcloudHtml = fs.readFileSync(
+      path.join(outDir, 'news', 'pcloud-pass-cyberattack-email-exposure-login-alerts', 'index.html'),
+      'utf8'
+    );
+    assert.ok(pcloudHtml.includes('https://fartiyal821.github.io/assets/aistudio/pcloud-vault-security.jpg'));
+    assert.ok(!pcloudHtml.includes('blogger.googleusercontent.com'));
+    assert.ok(pcloudHtml.includes('Short Study Original Illustration'));
+    assert.ok(pcloudHtml.includes('https://www.securityweek.com/pcloud-says-hackers-accessed-encrypted-password-manager-data/'));
+    assert.ok(pcloudHtml.includes('https://www.bleepingcomputer.com/news/security/pcloud-confirms-password-manager-hack-after-suspicious-login-alerts/'));
+
+    const privacyHtml = fs.readFileSync(path.join(outDir, 'privacy-policy', 'index.html'), 'utf8');
+    assert.ok(privacyHtml.includes('December 1, 2026'));
+    assert.ok(privacyHtml.includes('contact_messages'));
+    assert.ok(privacyHtml.includes('shortstudy_cookie_consent_v1'));
+    assert.ok(privacyHtml.includes('no active Google Analytics'));
+  } finally {
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});

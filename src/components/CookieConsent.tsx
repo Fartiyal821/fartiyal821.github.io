@@ -46,7 +46,7 @@ export function CookieConsent() {
               </p>
             </div>
 
-            <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -54,21 +54,21 @@ export function CookieConsent() {
                   setAdvertising(cookieConsent.advertising);
                   setCookieModalOpen(true);
                 }}
-                className="rounded-lg border border-white/15 bg-transparent px-2 sm:px-3.5 py-2 text-[11px] sm:text-xs font-medium text-[#F9FAFB] hover:bg-white/5 transition-colors whitespace-nowrap text-center"
+                className="rounded-lg border border-white/15 bg-transparent px-3 sm:px-3.5 py-2 text-xs font-medium text-[#F9FAFB] hover:bg-white/5 transition-colors whitespace-nowrap text-center"
               >
                 Preferences
               </button>
               <button
                 type="button"
                 onClick={() => saveCookieConsent(false, false)}
-                className="rounded-lg border border-white/15 bg-[#090F1C] px-2 sm:px-3.5 py-2 text-[11px] sm:text-xs font-medium text-[#F9FAFB] hover:bg-white/10 transition-colors whitespace-nowrap text-center"
+                className="rounded-lg border border-white/15 bg-[#090F1C] px-3 sm:px-3.5 py-2 text-xs font-medium text-[#F9FAFB] hover:bg-white/10 transition-colors whitespace-nowrap text-center"
               >
                 Reject
               </button>
               <button
                 type="button"
                 onClick={() => saveCookieConsent(true, true)}
-                className="rounded-lg bg-[#6366F1] px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs font-medium text-white hover:bg-indigo-500 transition-colors whitespace-nowrap text-center"
+                className="col-span-2 sm:col-span-1 rounded-lg bg-[#6366F1] px-3.5 sm:px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500 transition-colors whitespace-nowrap text-center"
               >
                 Accept All
               </button>
@@ -82,9 +82,9 @@ export function CookieConsent() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="cookie-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 sm:p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-lg rounded-xl border border-white/15 bg-[#111827] p-6 shadow-2xl">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-white/15 bg-[#111827] p-4 sm:p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
               <div>
                 <h2 id="cookie-modal-title" className="font-display text-lg font-semibold text-[#F9FAFB]">

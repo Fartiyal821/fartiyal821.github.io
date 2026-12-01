@@ -39,6 +39,7 @@ import {
   cleanSpecificationsText,
   sanitizeEditorialDescription
 } from '../lib/sanitizeDescription';
+import { applyNewsEditorialCorrections } from '../data/newsEditorialOverrides.mjs';
 import {
   CODING_CATEGORIES,
   DEFAULT_AUTOMATION_SETTINGS,
@@ -716,7 +717,11 @@ function mapNewsContentBlock(raw: unknown, idx: number): NewsContentBlock {
   };
 }
 
-function mapNewsArticle(id: string, data: Record<string, unknown>): NewsArticle {
+function mapNewsArticle(
+  id: string,
+  data: Record<string, unknown>,
+  applyPublicCorrections = true
+): NewsArticle {
   const category = NEWS_CATEGORIES.includes(data.category as NewsCategory)
     ? (data.category as NewsCategory)
     : 'Technology';
@@ -807,7 +812,7 @@ function mapNewsArticle(id: string, data: Record<string, unknown>): NewsArticle 
     ? data.searchTokens.map((t) => String(t).trim()).filter(Boolean).slice(0, 50)
     : [];
 
-  return {
+  const mapped: NewsArticle = {
     id,
     title: String(data.title || ''),
     slug: String(data.slug || ''),
@@ -839,6 +844,8 @@ function mapNewsArticle(id: string, data: Record<string, unknown>): NewsArticle 
     sourceUrl: typeof data.sourceUrl === 'string' ? data.sourceUrl : undefined,
     isAutomated: typeof data.isAutomated === 'boolean' ? data.isAutomated : undefined
   };
+
+  return applyPublicCorrections ? applyNewsEditorialCorrections(mapped) : mapped;
 }
 
 export interface NewsArticleInput {
@@ -1472,7 +1479,7 @@ export function subscribeAllNewsAdmin(
     q,
     (snap) => {
       const items = snap.docs
-        .map((d) => mapNewsArticle(d.id, d.data() as Record<string, unknown>))
+        .map((d) => mapNewsArticle(d.id, d.data() as Record<string, unknown>, false))
         .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
       onData(items);
     },

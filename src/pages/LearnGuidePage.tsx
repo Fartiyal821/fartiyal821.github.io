@@ -296,12 +296,14 @@ export function LearnGuidePage() {
           </section>
         )}
 
-        <div className="mt-10 flex items-center justify-between border-t border-white/[0.08] pt-6">
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08] pt-6">
           <Link
-            to={`/coding-notes?category=${encodeURIComponent(moduleData.category)}`}
+            to={moduleData.category === 'Python' ? '/coding-notes?category=Python' : '/coding-notes'}
             className="text-sm font-medium text-[#06B6D4] hover:text-cyan-300"
           >
-            Check downloadable PDFs for {moduleData.category} &rarr;
+            {moduleData.category === 'Python'
+              ? 'Open downloadable Python PDF notes →'
+              : 'Browse Coding Notes PDF library →'}
           </Link>
         </div>
       </article>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, FileText, Search } from 'lucide-react';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { PdfNoteCard } from '../components/PdfNoteCard';
@@ -10,20 +10,31 @@ import { CODING_CATEGORIES, SITE_ORIGIN, toCanonicalSiteUrl, type CodingNote } f
 
 type SortOption = 'newest' | 'updated' | 'title';
 
+const EMPTY_CATEGORY_GUIDE_ROUTES: Record<string, string> = {
+  'C Programming': '/learn/c-programming',
+  'C++': '/learn/cpp-object-oriented',
+  JavaScript: '/learn/web-development',
+  HTML: '/learn/web-development',
+  CSS: '/learn/web-development',
+  'Web Development': '/learn/web-development',
+  SQL: '/learn/computer-science-fundamentals',
+  'Data Structures and Algorithms': '/learn/computer-science-fundamentals',
+  'Computer Science Fundamentals': '/learn/computer-science-fundamentals'
+};
+
 export function CodingNotesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialCategory = searchParams.get('category') || 'All';
+  const requestedCategory = searchParams.get('category') || 'All';
 
   const [notes, setNotes] = useState<CodingNote[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory);
+  const [selectedCategory, setSelectedCategory] = useState<string>(requestedCategory);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
 
   useEffect(() => {
-    const paramCat = searchParams.get('category');
-    if (paramCat) setSelectedCategory(paramCat);
+    setSelectedCategory(searchParams.get('category') || 'All');
   }, [searchParams]);
 
   useEffect(() => {
@@ -40,14 +51,53 @@ export function CodingNotesPage() {
     return () => unsub();
   }, []);
 
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const note of notes) {
+      counts.set(note.language, (counts.get(note.language) || 0) + 1);
+    }
+    return counts;
+  }, [notes]);
+
+  const populatedCategories = useMemo(
+    () => CODING_CATEGORIES.filter((cat) => (categoryCounts.get(cat) || 0) > 0),
+    [categoryCounts]
+  );
+
+  // Redirect legacy links for empty PDF categories that already have dedicated /learn/* study guides
+  const emptyMappedGuide =
+    !loading &&
+    !error &&
+    selectedCategory !== 'All' &&
+    (categoryCounts.get(selectedCategory) || 0) === 0
+      ? EMPTY_CATEGORY_GUIDE_ROUTES[selectedCategory] || ''
+      : '';
+
+  useEffect(() => {
+    if (
+      !loading &&
+      !error &&
+      notes.length > 0 &&
+      selectedCategory !== 'All' &&
+      (categoryCounts.get(selectedCategory) || 0) === 0 &&
+      !EMPTY_CATEGORY_GUIDE_ROUTES[selectedCategory]
+    ) {
+      setSelectedCategory('All');
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('category');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [loading, error, notes.length, selectedCategory, categoryCounts, searchParams, setSearchParams]);
+
   const handleCategorySelect = (cat: string) => {
     setSelectedCategory(cat);
+    const nextParams = new URLSearchParams(searchParams);
     if (cat === 'All') {
-      searchParams.delete('category');
+      nextParams.delete('category');
     } else {
-      searchParams.set('category', cat);
+      nextParams.set('category', cat);
     }
-    setSearchParams(searchParams, { replace: true });
+    setSearchParams(nextParams, { replace: true });
   };
 
   const filteredNotes = useMemo(() => {
@@ -69,11 +119,15 @@ export function CodingNotesPage() {
     });
   }, [notes, selectedCategory, searchQuery, sortBy]);
 
+  if (emptyMappedGuide) {
+    return <Navigate to={emptyMappedGuide} replace />;
+  }
+
   return (
     <>
       <SeoHead
         title="Coding Notes & Printable Programming PDFs – Short Study"
-        description="Search and download original programming PDF notes across Python, C, C++, JavaScript, HTML, CSS, SQL, DSA, and Computer Science fundamentals."
+        description="Search and download original programming PDF notes and study structured coding guides across Python, C, C++, Web Development, and Computer Science."
         canonicalUrl={toCanonicalSiteUrl('/coding-notes')}
         structuredData={[
           {
@@ -81,7 +135,7 @@ export function CodingNotesPage() {
             '@type': 'CollectionPage',
             name: 'Coding Notes Library',
             description:
-              'Search and download original programming PDF notes across Python, C, C++, JavaScript, HTML, CSS, SQL, DSA, and Computer Science fundamentals.',
+              'Search and download original programming PDF notes and study structured coding guides across Python, C, C++, Web Development, and Computer Science.',
             url: toCanonicalSiteUrl('/coding-notes')
           },
           {
@@ -109,8 +163,8 @@ export function CodingNotesPage() {
               Coding Notes Library
             </h1>
             <p className="mt-2 text-sm sm:text-base text-[#9CA3AF] leading-relaxed">
-              Open concise programming PDFs directly in your browser or download them for offline
-              revision across core languages and computer science topics.
+              Open concise programming PDFs directly in your browser or study interactive topic
+              guides with verified code examples below.
             </p>
           </div>
           <div className="text-sm text-[#9CA3AF] tabular-nums shrink-0">
@@ -150,32 +204,35 @@ export function CodingNotesPage() {
           </div>
         </div>
 
-        {/* Category Filter Bar — horizontal swipe strip on mobile, wrapped on desktop */}
-        <div
-          role="tablist"
-          aria-label="Programming categories"
-          className="mt-5 -mx-5 px-5 md:mx-0 md:px-0 flex overflow-x-auto no-scrollbar md:flex-wrap items-center gap-2 border-b border-white/[0.06] pb-5 md:pb-6"
-        >
-          {['All', ...CODING_CATEGORIES].map((cat) => {
-            const active = selectedCategory === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => handleCategorySelect(cat)}
-                className={`shrink-0 rounded-lg px-3.5 py-2 md:px-3 md:py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-[#6366F1] text-white'
-                    : 'bg-[#111827] text-[#9CA3AF] border border-white/[0.08] hover:text-[#F9FAFB] hover:border-white/20'
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </div>
+        {/* Category Filter Bar — only populated PDF categories shown */}
+        {populatedCategories.length > 0 && (
+          <div
+            role="tablist"
+            aria-label="Available PDF categories"
+            className="mt-5 -mx-5 px-5 md:mx-0 md:px-0 flex overflow-x-auto no-scrollbar md:flex-wrap items-center gap-2 border-b border-white/[0.06] pb-5 md:pb-6"
+          >
+            {['All', ...populatedCategories].map((cat) => {
+              const active = selectedCategory === cat;
+              const count = cat === 'All' ? notes.length : categoryCounts.get(cat) || 0;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleCategorySelect(cat)}
+                  className={`shrink-0 rounded-lg px-3.5 py-2 md:px-3 md:py-1.5 text-xs font-medium transition-colors whitespace-nowrap tabular-nums ${
+                    active
+                      ? 'bg-[#6366F1] text-white'
+                      : 'bg-[#111827] text-[#9CA3AF] border border-white/[0.08] hover:text-[#F9FAFB] hover:border-white/20'
+                  }`}
+                >
+                  {cat} ({count})
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* PDF List */}
         <div className="mt-8">
