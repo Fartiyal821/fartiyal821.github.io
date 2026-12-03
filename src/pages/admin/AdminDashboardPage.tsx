@@ -17,9 +17,11 @@ import {
   Plus,
   Settings,
   Trash2,
+  Video,
   X
 } from 'lucide-react';
 import { AdminNewsManager } from '../../components/admin/AdminNewsManager';
+import { AdminVideosManager } from '../../components/admin/AdminVideosManager';
 import { formatBytes, formatShortDate } from '../../components/PdfNoteCard';
 import { ProductCard } from '../../components/ProductCard';
 import { SeoHead } from '../../components/SeoHead';
@@ -36,6 +38,7 @@ import {
   deleteCodingNote,
   deleteContactMessage,
   deleteMediaFileRecord,
+  deleteVideo,
   isLegacyStarterNote,
   recordMediaFile,
   saveWebsiteSettings,
@@ -43,6 +46,7 @@ import {
   subscribeAllNewsAdmin,
   subscribeAllNotesAdmin,
   subscribeAllProductsAdmin,
+  subscribeAllVideosAdmin,
   subscribeContactMessagesAdmin,
   subscribeMediaFilesAdmin,
   updateAffiliateProduct,
@@ -62,11 +66,20 @@ import {
   type MediaFile,
   type NewsArticle,
   type ProductCategory,
+  type VideoItem,
   type WebsiteSettings
 } from '../../types';
 import { AdminLogin } from './AdminLogin';
 
-export type AdminTab = 'overview' | 'notes' | 'products' | 'news' | 'media' | 'inquiries' | 'settings';
+export type AdminTab =
+  | 'overview'
+  | 'notes'
+  | 'videos'
+  | 'products'
+  | 'news'
+  | 'media'
+  | 'inquiries'
+  | 'settings';
 
 export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: AdminTab }) {
   const { user, authReady, adminCheckReady, isAdmin, logout, settings } = useAppContext();
@@ -75,6 +88,7 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
 
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
   const [notes, setNotes] = useState<CodingNote[]>([]);
+  const [videos, setVideos] = useState<VideoItem[]>([]);
   const [products, setProducts] = useState<AffiliateProduct[]>([]);
   const [newsArticles, setNewsArticles] = useState<NewsArticle[]>([]);
   const [mediaFiles, setMediaFiles] = useState<MediaFile[]>([]);
@@ -138,6 +152,8 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
   useEffect(() => {
     if (location.pathname === '/admin/news') {
       setActiveTab('news');
+    } else if (location.pathname === '/admin/videos') {
+      setActiveTab('videos');
     } else if (initialTab) {
       setActiveTab(initialTab);
     }
@@ -147,7 +163,13 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
     setActiveTab(tab);
     if (tab === 'news' && location.pathname !== '/admin/news') {
       navigate('/admin/news');
-    } else if (tab !== 'news' && location.pathname === '/admin/news') {
+    } else if (tab === 'videos' && location.pathname !== '/admin/videos') {
+      navigate('/admin/videos');
+    } else if (
+      tab !== 'news' &&
+      tab !== 'videos' &&
+      (location.pathname === '/admin/news' || location.pathname === '/admin/videos')
+    ) {
       navigate('/admin');
     }
   };
@@ -169,6 +191,9 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
       },
       (e) => showNotice('error', `Notes sync error: ${e.message}`)
     );
+    const unsubVideos = subscribeAllVideosAdmin(setVideos, (e) =>
+      showNotice('error', `Videos sync error: ${e.message}`)
+    );
     const unsubProds = subscribeAllProductsAdmin(setProducts, (e) =>
       showNotice('error', `Products sync error: ${e.message}`)
     );
@@ -183,6 +208,7 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
     );
     return () => {
       unsubNotes();
+      unsubVideos();
       unsubProds();
       unsubNews();
       unsubMedia();
@@ -482,6 +508,7 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
   const SIDEBAR_ITEMS: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard }> = [
     { id: 'overview', label: 'Dashboard Overview', icon: LayoutDashboard },
     { id: 'news', label: 'Manage News', icon: Newspaper },
+    { id: 'videos', label: 'Manage Videos', icon: Video },
     { id: 'notes', label: 'Manage Coding Notes', icon: FileText },
     { id: 'products', label: 'Manage Affiliate Products', icon: Package },
     { id: 'media', label: 'Media Library', icon: ImageIcon },
@@ -723,6 +750,45 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
                     )}
                   </section>
                 </div>
+
+                {/* Videos Summary */}
+                <section className="rounded-xl border border-white/[0.08] bg-[#111827] p-5">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                      <h2 className="font-display text-base font-semibold text-[#F9FAFB]">
+                        Study Videos ({videos.filter((v) => v.published).length} published / {videos.length} total)
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectTab('videos')}
+                      className="text-xs text-[#06B6D4] hover:underline"
+                    >
+                      Manage Videos
+                    </button>
+                  </div>
+                  {videos.length === 0 ? (
+                    <p className="text-xs text-[#9CA3AF]">No videos saved in database yet.</p>
+                  ) : (
+                    <ul className="divide-y divide-white/[0.06] text-sm">
+                      {videos.slice(0, 5).map((v) => (
+                        <li key={v.id} className="py-2.5 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-medium text-[#F9FAFB] truncate">{v.title}</p>
+                            <p className="text-xs text-[#9CA3AF] truncate">{formatShortDate(v.updatedAt)}</p>
+                          </div>
+                          <span
+                            className={`text-xs font-medium shrink-0 ${
+                              v.published ? 'text-[#10B981]' : 'text-amber-400'
+                            }`}
+                          >
+                            {v.published ? 'Published' : 'Draft'}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
               </div>
             )}
 
@@ -1123,6 +1189,24 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
                 articles={newsArticles}
                 onNotice={showNotice}
                 onRequestDelete={(label, onConfirm) => setConfirmDelete({ label, onConfirm })}
+              />
+            )}
+
+            {/* TAB 5B: MANAGE VIDEOS */}
+            {activeTab === 'videos' && (
+              <AdminVideosManager
+                videos={videos}
+                onNotice={showNotice}
+                onRequestDelete={(video, onDeleted) =>
+                  setConfirmDelete({
+                    label: `Delete video "${video.title}" permanently?`,
+                    onConfirm: async () => {
+                      await deleteVideo(video.id);
+                      showNotice('success', 'Video deleted and confirmed in database.');
+                      if (onDeleted) onDeleted();
+                    }
+                  })
+                }
               />
             )}
 

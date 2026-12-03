@@ -7,54 +7,87 @@ export interface ParsedGoogleDriveFile {
   imageUrl: string;
 }
 
+export type GoogleDriveValidationResult<T> =
+  | ({ ok: true } & T)
+  | { ok: false; error: string };
+
 const DRIVE_ID_REGEX = /^[a-zA-Z0-9_-]{10,120}$/;
 
-export function extractGoogleDriveFileId(rawInput: string): string | null {
+function extractCandidateUrl(rawInput: string): string {
   const input = rawInput.trim();
-  if (!input) return null;
-
-  // If user pasted full <iframe> embed snippet, extract src attribute safely
-  let candidateUrl = input;
+  if (!input) return '';
   const iframeSrcMatch = input.match(/src\s*=\s*["']([^"']+)["']/i);
   if (iframeSrcMatch && iframeSrcMatch[1]) {
-    candidateUrl = iframeSrcMatch[1].trim();
+    return iframeSrcMatch[1].trim();
+  }
+  return input;
+}
+
+function inspectGoogleDriveUrl(
+  rawInput: string
+): { ok: true; fileId: string } | { ok: false; error: string } {
+  const candidateUrl = extractCandidateUrl(rawInput);
+  if (!candidateUrl) {
+    return { ok: false, error: 'Please paste a Google Drive link.' };
   }
 
   let parsed: URL;
   try {
     parsed = new URL(candidateUrl);
   } catch {
-    return null;
+    return {
+      ok: false,
+      error: 'Please enter a valid URL starting with https://drive.google.com/...'
+    };
   }
 
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    return null;
+    return { ok: false, error: 'Only HTTPS Google Drive links are allowed.' };
   }
 
   const host = parsed.hostname.toLowerCase();
   if (host !== 'drive.google.com' && host !== 'docs.google.com') {
-    return null;
+    return {
+      ok: false,
+      error: 'Please paste a valid Google Drive link (drive.google.com).'
+    };
+  }
+
+  if (/\/folders\//i.test(parsed.pathname)) {
+    return {
+      ok: false,
+      error: 'Google Drive folder links cannot be embedded. Share an individual file link instead.'
+    };
   }
 
   // Pattern 1: /file/d/<ID>/...
   const filePathMatch = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
   if (filePathMatch && DRIVE_ID_REGEX.test(filePathMatch[1])) {
-    return filePathMatch[1];
+    return { ok: true, fileId: filePathMatch[1] };
   }
 
   // Pattern 2: /document/d/<ID>/... or /presentation/d/<ID>/...
   const docsPathMatch = parsed.pathname.match(/\/d\/([a-zA-Z0-9_-]+)/);
   if (docsPathMatch && DRIVE_ID_REGEX.test(docsPathMatch[1])) {
-    return docsPathMatch[1];
+    return { ok: true, fileId: docsPathMatch[1] };
   }
 
   // Pattern 3: ?id=<ID> (open?id=... or uc?id=... or thumbnail?id=...)
   const queryId = parsed.searchParams.get('id');
   if (queryId && DRIVE_ID_REGEX.test(queryId)) {
-    return queryId;
+    return { ok: true, fileId: queryId };
   }
 
-  return null;
+  return {
+    ok: false,
+    error:
+      'Could not detect a valid Google Drive file ID. Expected a link like https://drive.google.com/file/d/FILE_ID/view'
+  };
+}
+
+export function extractGoogleDriveFileId(rawInput: string): string | null {
+  const result = inspectGoogleDriveUrl(rawInput);
+  return result.ok ? result.fileId : null;
 }
 
 export function parseGoogleDriveInput(rawInput: string): ParsedGoogleDriveFile | null {
@@ -65,6 +98,94 @@ export function parseGoogleDriveInput(rawInput: string): ParsedGoogleDriveFile |
     previewUrl: `https://drive.google.com/file/d/${fileId}/preview`,
     downloadUrl: `https://drive.google.com/uc?export=download&id=${fileId}`,
     imageUrl: `https://drive.google.com/thumbnail?id=${fileId}&sz=w1200`
+  };
+}
+
+export function validateGoogleDriveVideoLink(rawInput: string): GoogleDriveValidationResult<{
+  fileId: string;
+  embedUrl: string;
+  viewUrl: string;
+}> {
+  const inspected = inspectGoogleDriveUrl(rawInput);
+  if (!inspected.ok) return inspected;
+  return {
+    ok: true,
+    fileId: inspected.fileId,
+    embedUrl: `https://drive.google.com/file/d/${inspected.fileId}/preview`,
+    viewUrl: `https://drive.google.com/file/d/${inspected.fileId}/view?usp=sharing`
+  };
+}
+
+export function validateGoogleDriveThumbnailLink(rawInput: string): GoogleDriveValidationResult<{
+  fileId: string;
+  thumbnailUrl: string;
+  fallbackThumbnailUrl: string;
+  viewUrl: string;
+}> {
+  const inspected = inspectGoogleDriveUrl(rawInput);
+  if (!inspected.ok) return inspected;
+  return {
+    ok: true,
+    fileId: inspected.fileId,
+    thumbnailUrl: `https://drive.google.com/thumbnail?id=${inspected.fileId}&sz=w1200`,
+    fallbackThumbnailUrl: `https://drive.google.com/uc?export=view&id=${inspected.fileId}`,
+    viewUrl: `https://drive.google.com/file/d/${inspected.fileId}/view?usp=sharing`
+  };
+}
+
+export function getGoogleDriveThumbnailFallbackUrl(thumbnailUrl: string): string | null {
+  const fileId = extractGoogleDriveFileId(thumbnailUrl);
+  if (!fileId) return null;
+  return `https://drive.google.com/uc?export=view&id=${fileId}`;
+}
+
+export function getGoogleDriveVideoViewUrl(videoUrl: string): string | null {
+  const fileId = extractGoogleDriveFileId(videoUrl);
+  if (!fileId) return null;
+  return `https://drive.google.com/file/d/${fileId}/view?usp=sharing`;
+}
+
+export interface VideoInput {
+  videoUrl: string;
+  thumbnailUrl: string;
+  title: string;
+  description: string;
+  published: boolean;
+}
+
+export function buildValidatedVideoPayload(input: VideoInput): {
+  videoUrl: string;
+  thumbnailUrl: string;
+  title: string;
+  description: string;
+  published: boolean;
+} {
+  const videoCheck = validateGoogleDriveVideoLink(input.videoUrl);
+  if (!videoCheck.ok) {
+    throw new Error(`Video Link: ${videoCheck.error}`);
+  }
+
+  const thumbCheck = validateGoogleDriveThumbnailLink(input.thumbnailUrl);
+  if (!thumbCheck.ok) {
+    throw new Error(`Thumbnail Link: ${thumbCheck.error}`);
+  }
+
+  const title = input.title.trim().slice(0, 160);
+  if (title.length < 2) {
+    throw new Error('Video Title must be at least 2 characters.');
+  }
+
+  const description = input.description.trim().slice(0, 2000);
+  if (description.length < 10) {
+    throw new Error('Video Description must be at least 10 characters.');
+  }
+
+  return {
+    videoUrl: videoCheck.embedUrl,
+    thumbnailUrl: thumbCheck.thumbnailUrl,
+    title,
+    description,
+    published: Boolean(input.published)
   };
 }
 

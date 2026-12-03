@@ -129,10 +129,33 @@ test('firestore.rules isolates news automation collections (settings, logs, hist
   assert.ok(rules.includes("(!('isAutomated' in data) || data.isAutomated is bool)"));
 });
 
+test('firestore.rules enforces published-only public reads, Drive URL validation, and immutable admin writes on /videos', () => {
+  const rules = fs.readFileSync(RULES_PATH, 'utf8');
+  const videosBlock = getMatchBlock(rules, 'match /videos/{videoId}');
+
+  assert.ok(videosBlock.includes('allow get: if isValidId(videoId) && (existing().published == true || isAdmin());'));
+  assert.ok(videosBlock.includes('allow list: if existing().published == true || isAdmin();'));
+  assert.match(videosBlock, /allow create:\s*if isValidId\(videoId\) &&[\s\S]*isAdmin\(\)/);
+  assert.match(videosBlock, /allow update:\s*if isValidId\(videoId\) &&[\s\S]*isAdmin\(\)/);
+  assert.match(videosBlock, /allow delete:\s*if isValidId\(videoId\) && isAdmin\(\);/);
+
+  assert.ok(videosBlock.includes('incoming().authorUid == request.auth.uid'));
+  assert.ok(videosBlock.includes('incoming().authorUid == existing().authorUid'));
+  assert.ok(videosBlock.includes('incoming().createdAt == existing().createdAt'));
+  assert.ok(videosBlock.includes('incoming().updatedAt == request.time'));
+  assert.ok(videosBlock.includes('incoming().diff(existing()).affectedKeys().hasOnly(['));
+  assert.ok(!videosBlock.includes("'authorUid',"), 'videos authorUid must remain immutable');
+  assert.ok(!videosBlock.includes("'createdAt',"), 'videos createdAt must remain immutable');
+
+  assert.ok(rules.includes('isValidDriveVideoEmbedUrl(data.videoUrl)'));
+  assert.ok(rules.includes('isValidDriveThumbnailUrl(data.thumbnailUrl)'));
+});
+
 test('security_spec.md documents current news security controls, admin list alignment, and Dirty Dozen attack checks', (t) => {
   assert.ok(fs.existsSync(SPEC_PATH));
   const spec = fs.readFileSync(SPEC_PATH, 'utf8');
   assert.match(spec, /Publication Gate \(`news`\)/i);
+  assert.match(spec, /videos/i);
   assert.match(spec, /youtube-nocookie/i);
   assert.match(spec, /isAdmin\(\)/i);
   assert.match(spec, /news_automation/i);

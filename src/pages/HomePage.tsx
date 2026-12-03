@@ -10,11 +10,18 @@ import {
 } from 'lucide-react';
 import { HeroCodeExplorer } from '../components/HeroCodeExplorer';
 import { SeoHead } from '../components/SeoHead';
+import { VideoCard } from '../components/VideoCard';
 import { NewsCard } from '../components/news/NewsCard';
 import { useAppContext } from '../context/AppContext';
 import { CURRICULUM_MODULES } from '../data/curriculumContent';
-import { fetchPublishedNewsPage } from '../services/repository';
-import { NEWS_CATEGORIES, SITE_ORIGIN, type NewsArticle, type NewsCategory } from '../types';
+import { fetchPublishedNewsPage, subscribePublishedVideos } from '../services/repository';
+import {
+  NEWS_CATEGORIES,
+  SITE_ORIGIN,
+  type NewsArticle,
+  type NewsCategory,
+  type VideoItem
+} from '../types';
 
 const LANGUAGE_TRACKS = [
   {
@@ -85,7 +92,22 @@ export function HomePage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [latestNews, setLatestNews] = useState<NewsArticle[]>([]);
   const [newsLoaded, setNewsLoaded] = useState(false);
+  const [latestVideos, setLatestVideos] = useState<VideoItem[]>([]);
+  const [videosLoaded, setVideosLoaded] = useState(false);
   const homeFaqs = getHomeFaqs(settings.contactEmail);
+
+  useEffect(() => {
+    const unsubVideos = subscribePublishedVideos(
+      (items) => {
+        setLatestVideos(items.slice(0, 3));
+        setVideosLoaded(true);
+      },
+      () => {
+        setVideosLoaded(true);
+      }
+    );
+    return () => unsubVideos();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -411,8 +433,61 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 6. Why Learn With Short Study? */}
+      {/* 6. Latest Videos */}
       <section className="border-b border-white/[0.08] bg-[#090F1C]">
+        <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 sm:py-16">
+          <div className="mb-7 sm:mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="max-w-2xl">
+              <h2 className="font-display text-2xl font-bold tracking-tight text-[#F9FAFB] sm:text-3xl">
+                Latest Videos
+              </h2>
+              <p className="mt-2 text-sm text-[#9CA3AF]">
+                Step-by-step programming tutorials and concept walkthroughs ready to watch on Short Study.
+              </p>
+            </div>
+            <Link
+              to="/videos"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#06B6D4] hover:text-cyan-300 transition-colors shrink-0"
+            >
+              <span>View All Videos</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          {!videosLoaded ? (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((n) => (
+                <div
+                  key={n}
+                  className="h-72 rounded-xl border border-white/[0.06] bg-[#111827] animate-pulse"
+                />
+              ))}
+            </div>
+          ) : latestVideos.length > 0 ? (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {latestVideos.map((video) => (
+                <VideoCard key={video.id} video={video} />
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <p className="text-sm text-[#9CA3AF]">
+                No videos available yet. New videos will be added soon.
+              </p>
+              <Link
+                to="/videos"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#090F1C] px-4 py-2 text-xs font-medium text-[#F9FAFB] hover:bg-white/5 shrink-0"
+              >
+                <span>Open Videos Section</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 7. Why Learn With Short Study? */}
+      <section className="border-b border-white/[0.08] bg-[#030712]">
         <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 sm:py-16">
           <div className="mb-8 sm:mb-10 max-w-2xl">
             <h2 className="font-display text-2xl font-bold tracking-tight text-[#F9FAFB] sm:text-3xl">
@@ -460,8 +535,8 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 7. Frequently Asked Questions */}
-      <section className="border-b border-white/[0.08] bg-[#030712]">
+      {/* 8. Frequently Asked Questions */}
+      <section className="border-b border-white/[0.08] bg-[#090F1C]">
         <div className="mx-auto max-w-4xl px-5 py-12 sm:px-6 sm:py-16">
           <h2 className="font-display text-2xl font-bold tracking-tight text-[#F9FAFB] sm:text-3xl mb-6 sm:mb-8">
             Frequently Asked Questions
@@ -506,8 +581,8 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 8. Educational Disclaimer */}
-      <section className="bg-[#090F1C]">
+      {/* 9. Educational Disclaimer */}
+      <section className="bg-[#030712]">
         <div className="mx-auto max-w-6xl px-5 py-10 sm:px-6 sm:py-12">
           <div className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#030712] p-5 sm:p-6 sm:flex-row sm:items-start sm:gap-4">
             <Layers className="h-5 w-5 shrink-0 text-[#9CA3AF] mt-0.5" />

@@ -20,7 +20,14 @@ import {
   type Unsubscribe
 } from 'firebase/firestore';
 import { AUTHORIZED_ADMIN_EMAIL, auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { normalizeImageInputUrl, parseGoogleDriveInput } from '../lib/googleDrive';
+import {
+  buildValidatedVideoPayload,
+  normalizeImageInputUrl,
+  parseGoogleDriveInput,
+  validateGoogleDriveThumbnailLink,
+  validateGoogleDriveVideoLink,
+  type VideoInput
+} from '../lib/googleDrive';
 import {
   buildNewsSearchTokens,
   createBlockId,
@@ -66,6 +73,7 @@ import {
   type NewsVideoItem,
   type NewsVideoProvider,
   type ProductCategory,
+  type VideoItem,
   type WebsiteSettings
 } from '../types';
 
@@ -272,6 +280,172 @@ export async function deleteCodingNote(id: string): Promise<void> {
     await deleteDoc(doc(db, 'coding_notes', id));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `coding_notes/${id}`);
+  }
+}
+
+// ---------- STUDY VIDEOS ----------
+
+function mapVideo(id: string, data: Record<string, unknown>): VideoItem {
+  return {
+    id,
+    videoUrl: String(data.videoUrl || ''),
+    thumbnailUrl: String(data.thumbnailUrl || ''),
+    title: String(data.title || ''),
+    description: String(data.description || ''),
+    published: Boolean(data.published),
+    authorUid: String(data.authorUid || ''),
+    createdAt: toDate(data.createdAt),
+    updatedAt: toDate(data.updatedAt)
+  };
+}
+
+export function subscribePublishedVideos(
+  onData: (videos: VideoItem[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = 'videos';
+  const q = query(collection(db, path), where('published', '==', true));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs
+        .map((d) => mapVideo(d.id, d.data() as Record<string, unknown>))
+        .sort((a, b) => {
+          const createdDiff = b.createdAt.getTime() - a.createdAt.getTime();
+          return createdDiff !== 0 ? createdDiff : b.updatedAt.getTime() - a.updatedAt.getTime();
+        });
+      onData(items);
+    },
+    (error) => {
+      if (onError) onError(error);
+      else handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export function subscribeAllVideosAdmin(
+  onData: (videos: VideoItem[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = 'videos';
+  const q = query(collection(db, path));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs
+        .map((d) => mapVideo(d.id, d.data() as Record<string, unknown>))
+        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+      onData(items);
+    },
+    (error) => {
+      if (onError) onError(error);
+      else handleFirestoreError(error, OperationType.LIST, path);
+    }
+  );
+}
+
+export function subscribePublishedVideoById(
+  id: string,
+  onData: (video: VideoItem | null) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const cleanId = id.trim();
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(cleanId)) {
+    onData(null);
+    return () => {};
+  }
+  const path = `videos/${cleanId}`;
+  return onSnapshot(
+    doc(db, 'videos', cleanId),
+    (snap) => {
+      if (!snap.exists()) {
+        onData(null);
+        return;
+      }
+      const mapped = mapVideo(snap.id, snap.data() as Record<string, unknown>);
+      onData(mapped.published ? mapped : null);
+    },
+    (error) => {
+      const code = (error as { code?: string } | null)?.code;
+      // Non-existent or unpublished videos return permission-denied under public rules (`existing().published == true`)
+      if (code === 'permission-denied') {
+        onData(null);
+        return;
+      }
+      if (onError) onError(error);
+      else handleFirestoreError(error, OperationType.GET, path);
+    }
+  );
+}
+
+export { buildValidatedVideoPayload, type VideoInput };
+
+export async function createVideo(input: VideoInput): Promise<string> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Admin authentication required.');
+  const validated = buildValidatedVideoPayload(input);
+  const id = `vid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const docRef = doc(db, 'videos', id);
+
+  try {
+    await setDoc(docRef, {
+      ...validated,
+      authorUid: uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `videos/${id}`);
+  }
+}
+
+export async function updateVideo(id: string, input: Partial<VideoInput>): Promise<void> {
+  const docRef = doc(db, 'videos', id);
+  const updates: Record<string, unknown> = {
+    updatedAt: serverTimestamp()
+  };
+
+  if (input.videoUrl !== undefined) {
+    const check = validateGoogleDriveVideoLink(input.videoUrl);
+    if (!check.ok) throw new Error(`Video Link: ${check.error}`);
+    updates.videoUrl = check.embedUrl;
+  }
+  if (input.thumbnailUrl !== undefined) {
+    const check = validateGoogleDriveThumbnailLink(input.thumbnailUrl);
+    if (!check.ok) throw new Error(`Thumbnail Link: ${check.error}`);
+    updates.thumbnailUrl = check.thumbnailUrl;
+  }
+  if (input.title !== undefined) {
+    const cleanTitle = input.title.trim().slice(0, 160);
+    if (cleanTitle.length < 2) {
+      throw new Error('Video Title must be at least 2 characters.');
+    }
+    updates.title = cleanTitle;
+  }
+  if (input.description !== undefined) {
+    const cleanDesc = input.description.trim().slice(0, 2000);
+    if (cleanDesc.length < 10) {
+      throw new Error('Video Description must be at least 10 characters.');
+    }
+    updates.description = cleanDesc;
+  }
+  if (input.published !== undefined) {
+    updates.published = Boolean(input.published);
+  }
+
+  try {
+    await updateDoc(docRef, updates);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `videos/${id}`);
+  }
+}
+
+export async function deleteVideo(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'videos', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `videos/${id}`);
   }
 }
 

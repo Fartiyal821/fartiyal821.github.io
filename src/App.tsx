@@ -15,6 +15,12 @@ import { HomePage } from './pages/HomePage';
 const CodingNotesPage = lazy(() =>
   import('./pages/CodingNotesPage').then((m) => ({ default: m.CodingNotesPage }))
 );
+const VideosPage = lazy(() =>
+  import('./pages/VideosPage').then((m) => ({ default: m.VideosPage }))
+);
+const VideoWatchPage = lazy(() =>
+  import('./pages/VideoWatchPage').then((m) => ({ default: m.VideoWatchPage }))
+);
 const NewsPage = lazy(() =>
   import('./pages/NewsPage').then((m) => ({ default: m.NewsPage }))
 );
@@ -110,10 +116,13 @@ export default function App() {
             <Routes>
               <Route path="/admin" element={<AdminDashboardPage />} />
               <Route path="/admin/news" element={<AdminDashboardPage initialTab="news" />} />
+              <Route path="/admin/videos" element={<AdminDashboardPage initialTab="videos" />} />
 
               <Route element={<PublicLayout />}>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/coding-notes" element={<CodingNotesPage />} />
+                <Route path="/videos" element={<VideosPage />} />
+                <Route path="/videos/:id" element={<VideoWatchPage />} />
                 <Route path="/news" element={<NewsPage />} />
                 <Route path="/news/:slug" element={<NewsArticlePage />} />
                 <Route path="/learn/:slug" element={<LearnGuidePage />} />

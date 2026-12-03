@@ -95,6 +95,16 @@ service cloud.firestore {
         url.matches('^https?://.*');
     }
 
+    function isValidDriveVideoEmbedUrl(url) {
+      return url is string && url.size() >= 20 && url.size() <= 500 &&
+        url.matches('^https://drive\\.google\\.com/file/d/[a-zA-Z0-9_\\-]{10,120}/preview$');
+    }
+
+    function isValidDriveThumbnailUrl(url) {
+      return url is string && url.size() >= 20 && url.size() <= 500 &&
+        url.matches('^https://drive\\.google\\.com/thumbnail\\?id=[a-zA-Z0-9_\\-]{10,120}&sz=w1200$');
+    }
+
     function isValidAdminUser(data) {
       return data.keys().hasAll(['email', 'role', 'createdAt']) &&
         data.keys().hasOnly(['email', 'role', 'createdAt']) &&
@@ -121,6 +131,25 @@ service cloud.firestore {
         data.fileSize is number && data.fileSize >= 0 && data.fileSize <= 52428800 &&
         data.filename is string && data.filename.size() >= 3 && data.filename.size() <= 255 &&
         data.isPublished is bool &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVideo(data) {
+      return data.keys().hasAll([
+          'videoUrl', 'thumbnailUrl', 'title', 'description',
+          'published', 'authorUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'videoUrl', 'thumbnailUrl', 'title', 'description',
+          'published', 'authorUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidDriveVideoEmbedUrl(data.videoUrl) &&
+        isValidDriveThumbnailUrl(data.thumbnailUrl) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 2000 &&
+        data.published is bool &&
         data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
@@ -377,6 +406,27 @@ service cloud.firestore {
           'fileSize', 'filename', 'isPublished', 'updatedAt'
         ]);
       allow delete: if isValidId(noteId) && isAdmin();
+    }
+
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create: if isValidId(videoId) &&
+        isAdmin() &&
+        isValidVideo(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(videoId) &&
+        isAdmin() &&
+        isValidVideo(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'videoUrl', 'thumbnailUrl', 'title', 'description', 'published', 'updatedAt'
+        ]);
+      allow delete: if isValidId(videoId) && isAdmin();
     }
 
     match /affiliate_products/{productId} {

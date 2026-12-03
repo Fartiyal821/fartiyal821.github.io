@@ -43,6 +43,18 @@ export interface CodingNote {
   updatedAt: Date;
 }
 
+export interface VideoItem {
+  id: string;
+  videoUrl: string;
+  thumbnailUrl: string;
+  title: string;
+  description: string;
+  published: boolean;
+  authorUid: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export interface AffiliateProduct {
   id: string;
   name: string;

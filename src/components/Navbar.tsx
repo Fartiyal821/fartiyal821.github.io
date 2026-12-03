@@ -7,6 +7,7 @@ import { resolveBrandUiLogoUrl } from '../types';
 const NAV_LINKS = [
   { to: '/', label: 'Home' },
   { to: '/coding-notes', label: 'Coding Notes' },
+  { to: '/videos', label: 'Videos' },
   { to: '/news', label: 'News' },
   { to: '/affiliate-products', label: 'Affiliate Products' },
   { to: '/about', label: 'About Us' },
@@ -48,7 +49,7 @@ export function Navbar() {
         </Link>
 
         {/* Zone 2: Desktop single-line text links (lg+ avoids 768px tablet crowding) */}
-        <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-6 xl:gap-7">
+        <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-4 xl:gap-6">
           {NAV_LINKS.map((item) => (
             <NavLink
               key={item.to}

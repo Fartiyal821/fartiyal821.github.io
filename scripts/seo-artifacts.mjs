@@ -75,6 +75,17 @@ export const STATIC_ROUTE_DEFS = [
       'Open concise programming PDFs directly in your browser or study interactive topic guides with verified code examples below.'
   },
   {
+    route: 'videos',
+    title: 'Study Videos & Coding Walkthroughs – Short Study',
+    description:
+      'Watch structured programming tutorials, practical walkthroughs, and computer science study videos on Short Study.',
+    changefreq: 'weekly',
+    priority: '0.8',
+    h1: 'Study Videos',
+    summary:
+      'Watch concise programming walkthroughs, core concept demonstrations, and computer science video lessons curated for students.'
+  },
+  {
     route: 'news',
     title: 'Short Study News – Technology, AI & Programming Updates',
     description:
@@ -645,6 +656,7 @@ async function fetchPublishedCatalogForStaticHtml(firebaseConfig, fetchImpl) {
   const empty = {
     codingNotes: [],
     affiliateProducts: [],
+    videos: [],
     siteSettings: {
       contactEmail: CONTACT_EMAIL,
       instagramHandle: INSTAGRAM_HANDLE,
@@ -674,7 +686,7 @@ async function fetchPublishedCatalogForStaticHtml(firebaseConfig, fetchImpl) {
   };
 
   try {
-    const [noteDocs, productDocs] = await Promise.all([
+    const [noteDocs, productDocs, videoDocs] = await Promise.all([
       postQuery({
         from: [{ collectionId: 'coding_notes' }],
         where: {
@@ -691,6 +703,17 @@ async function fetchPublishedCatalogForStaticHtml(firebaseConfig, fetchImpl) {
         where: {
           fieldFilter: {
             field: { fieldPath: 'isPublished' },
+            op: 'EQUAL',
+            value: { booleanValue: true }
+          }
+        },
+        limit: 100
+      }).catch(() => []),
+      postQuery({
+        from: [{ collectionId: 'videos' }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: 'published' },
             op: 'EQUAL',
             value: { booleanValue: true }
           }
@@ -732,9 +755,24 @@ async function fetchPublishedCatalogForStaticHtml(firebaseConfig, fetchImpl) {
       })
       .filter(Boolean);
 
+    const videos = videoDocs
+      .map((doc) => {
+        const raw = {};
+        for (const [k, v] of Object.entries(doc.fields || {})) raw[k] = parseFirestoreValue(v);
+        const docId = String(doc.name || '').split('/').pop() || '';
+        if (!raw.published || !raw.title || !docId) return null;
+        return {
+          id: docId,
+          title: String(raw.title).trim(),
+          description: String(raw.description || '').trim()
+        };
+      })
+      .filter(Boolean);
+
     return {
       codingNotes,
       affiliateProducts,
+      videos,
       siteSettings: empty.siteSettings
     };
   } catch {
@@ -1075,6 +1113,7 @@ function renderNavHeaderHtml() {
         <nav aria-label="Main navigation">
           <a href="/">Short Study</a> ·
           <a href="/coding-notes/">Coding Notes</a> ·
+          <a href="/videos/">Videos</a> ·
           <a href="/news/">News</a> ·
           <a href="/affiliate-products/">Affiliate Products</a> ·
           <a href="/about/">About Us</a> ·
@@ -1288,6 +1327,39 @@ function renderCodingNotesStaticMainHtml(codingNotes = []) {
                 mod.category
               )} · ${mod.topics.length} lessons) — ${escapeHtml(mod.shortSummary)}</li>`
           ).join('')}</ul>
+        </section>
+      </main>
+      ${renderFooterFallbackHtml()}`;
+}
+
+function renderVideosStaticMainHtml(videos = []) {
+  const publishedVideosSection =
+    videos.length > 0
+      ? `<section>
+          <h2>Published Study Videos (${videos.length})</h2>
+          <ul>${videos
+            .map(
+              (video) =>
+                `<li><article><h3><a href="/videos/${escapeHtml(video.id)}">${escapeHtml(
+                  video.title
+                )}</a></h3><p>${escapeHtml(formatCatalogPlainSummary(video.description))}</p></article></li>`
+            )
+            .join('')}</ul>
+        </section>`
+      : `<section>
+          <h2>Published Study Video Lessons</h2>
+          <p>No videos available yet. New videos will be added soon as structured programming walkthroughs and concept explanations are published.</p>
+        </section>`;
+
+  return `${renderNavHeaderHtml()}
+      <main id="main-content" style="max-width:960px;margin:0 auto;padding:32px 24px">
+        ${renderBreadcrumbsHtml([{ label: 'Home', to: '/' }, { label: 'Videos' }])}
+        <h1>Study Videos</h1>
+        <p>Watch concise programming tutorials, concept walkthroughs, and computer science lessons curated for students on Short Study.</p>
+        ${publishedVideosSection}
+        <section>
+          <h2>Related Written Study Materials</h2>
+          <p>Pair visual video walkthroughs with printable reference sheets in <a href="/coding-notes/">Coding Notes</a> or explore structured code guides including <a href="/learn/python-programming/">Python Programming</a> and <a href="/learn/computer-science-fundamentals/">Computer Science Fundamentals</a>.</p>
         </section>
       </main>
       ${renderFooterFallbackHtml()}`;
@@ -1630,6 +1702,7 @@ function renderLegalStaticMainHtml(route) {
 function renderStaticRouteMainHtml(route, publishedArticles, catalog = {}) {
   if (route === '') return renderHomeStaticMainHtml(publishedArticles);
   if (route === 'coding-notes') return renderCodingNotesStaticMainHtml(catalog.codingNotes || []);
+  if (route === 'videos') return renderVideosStaticMainHtml(catalog.videos || []);
   if (route === 'news') return renderNewsStaticMainHtml(publishedArticles);
   if (route === 'affiliate-products') {
     return renderAffiliateProductsStaticMainHtml(catalog.affiliateProducts || []);
@@ -2222,7 +2295,7 @@ export async function generateAllSeoArtifacts({
 
   const catalog = isComplete
     ? await fetchPublishedCatalogForStaticHtml(firebaseConfig, fetchImpl)
-    : { codingNotes: [], affiliateProducts: [] };
+    : { codingNotes: [], affiliateProducts: [], videos: [] };
 
   let routesWritten = 0;
 
@@ -2286,7 +2359,7 @@ export async function generateAllSeoArtifacts({
               ]
             }
           ]
-        : def.route === 'news' || def.route === 'coding-notes' || def.route === 'affiliate-products'
+        : def.route === 'news' || def.route === 'coding-notes' || def.route === 'videos' || def.route === 'affiliate-products'
         ? [
             {
               '@context': 'https://schema.org',
