@@ -11,7 +11,7 @@
    - `status == 'scheduled'` requires `scheduledAt is timestamp` and `publishedAt == null`.
    - `status == 'draft'` requires `scheduledAt == null`.
    - `videos[].embedUrl` (on News) is strictly restricted to HTTPS `youtube-nocookie.com/embed/...` or `player.vimeo.com/video/...` (zero arbitrary iframe URLs).
-   - Dedicated `/videos/{videoId}` documents strictly require canonical HTTPS Google Drive playback URLs (`https://drive.google.com/file/d/<FILE_ID>/preview`) and Google Drive thumbnail URLs (`https://drive.google.com/thumbnail?id=<FILE_ID>&sz=w1200`), bounded title (`2..160`), bounded description (`10..2000`), immutable `authorUid`/`createdAt`, and `request.time` timestamp integrity.
+   - Dedicated `/videos/{videoId}` documents strictly require canonical HTTPS Google Drive playback URLs (`https://drive.google.com/file/d/<FILE_ID>/preview`) and Google Drive thumbnail URLs (`https://drive.google.com/thumbnail?id=<FILE_ID>&sz=w1200`), bounded title (`2..160`), bounded description (`10..2000`), optional bounded `format` (`'auto'`, `'standard'`, or `'short'`) and `aspectRatio` (`'9:16'`, `'4:5'`, `'1:1'`, `'4:3'`, `'16:9'`, `'21:9'`), immutable `authorUid`/`createdAt`, and `request.time` timestamp integrity.
    - `content[].type` must match the explicit safe block allowlist (no `html` or `raw` types).
    - `keywords` (<= 15 items) and `searchTokens` (<= 50 items) are strictly bounded.
 6. **Media Library Isolation**: `media_files`, `contact_messages` (read/update/delete), and `admins` are never publicly readable.

@@ -6,20 +6,29 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  MonitorPlay,
   Play,
   Plus,
+  Smartphone,
+  Sparkles,
   Trash2,
   Video
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatShortDate } from '../PdfNoteCard';
 import { VideoThumbnailImage } from '../VideoThumbnailImage';
+import { useDetectedVideoDimensionsMap } from '../../hooks/useVideoAspectRatio';
 import {
   validateGoogleDriveThumbnailLink,
   validateGoogleDriveVideoLink
 } from '../../lib/googleDrive';
+import {
+  classifyDimensionsToAspectRatio,
+  getVideoEnvironmentConfig,
+  hasShortKeywords
+} from '../../lib/videoAspect';
 import { createVideo, updateVideo } from '../../services/repository';
-import type { VideoItem } from '../../types';
+import type { VideoAspectRatio, VideoFormat, VideoItem } from '../../types';
 
 interface AdminVideosManagerProps {
   videos: VideoItem[];
@@ -40,11 +49,21 @@ export function AdminVideosManager({
   const [thumbnailLink, setThumbnailLink] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [format, setFormat] = useState<VideoFormat>('auto');
+  const [manualAspect, setManualAspect] = useState<VideoAspectRatio | null>(null);
+  const [detectedAspect, setDetectedAspect] = useState<VideoAspectRatio | null>(null);
+  const [detectedDimensions, setDetectedDimensions] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   const [published, setPublished] = useState(true);
 
   const [showVideoEmbedPreview, setShowVideoEmbedPreview] = useState(false);
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const { recordDimensions, getAspectRatio: getRowAspectRatio } =
+    useDetectedVideoDimensionsMap(videos);
 
   const videoValidation = useMemo(() => {
     if (!videoLink.trim()) return null;
@@ -56,12 +75,46 @@ export function AdminVideosManager({
     return validateGoogleDriveThumbnailLink(thumbnailLink);
   }, [thumbnailLink]);
 
+  const effectiveAspectRatio: VideoAspectRatio = useMemo(() => {
+    if (format === 'short') {
+      return detectedAspect === '4:5' ? '4:5' : '9:16';
+    }
+    if (format === 'standard') {
+      return manualAspect ?? '16:9';
+    }
+    if (detectedAspect) return detectedAspect;
+    if (hasShortKeywords(title, description)) return '9:16';
+    return '16:9';
+  }, [format, detectedAspect, manualAspect, title, description]);
+
+  const previewEnv = useMemo(
+    () => getVideoEnvironmentConfig(effectiveAspectRatio),
+    [effectiveAspectRatio]
+  );
+
+  const handleTitleChange = (nextTitle: string) => {
+    setTitle(nextTitle);
+  };
+
+  const handleDescriptionChange = (nextDesc: string) => {
+    setDescription(nextDesc);
+  };
+
+  const handleThumbnailDimensions = (width: number, height: number) => {
+    setDetectedDimensions({ width, height });
+    setDetectedAspect(classifyDimensionsToAspectRatio(width, height));
+  };
+
   const resetToBlankForm = (keepOpen = true) => {
     setEditingVideo(null);
     setVideoLink('');
     setThumbnailLink('');
     setTitle('');
     setDescription('');
+    setFormat('auto');
+    setManualAspect(null);
+    setDetectedAspect(null);
+    setDetectedDimensions(null);
     setPublished(true);
     setShowVideoEmbedPreview(false);
     setFormError('');
@@ -78,6 +131,10 @@ export function AdminVideosManager({
     setThumbnailLink(video.thumbnailUrl);
     setTitle(video.title);
     setDescription(video.description);
+    setFormat(video.format);
+    setManualAspect(video.format === 'standard' ? video.aspectRatio ?? '16:9' : null);
+    setDetectedAspect(video.aspectRatio ?? null);
+    setDetectedDimensions(null);
     setPublished(video.published);
     setShowVideoEmbedPreview(false);
     setFormError('');
@@ -124,6 +181,8 @@ export function AdminVideosManager({
       return;
     }
 
+    const aspectToSave: VideoAspectRatio = effectiveAspectRatio;
+
     setSaving(true);
     try {
       if (editingVideo) {
@@ -132,6 +191,8 @@ export function AdminVideosManager({
           thumbnailUrl: tCheck.thumbnailUrl,
           title: cleanTitle,
           description: cleanDescription,
+          format,
+          aspectRatio: aspectToSave,
           published
         });
         onNotice('success', 'Video updated and confirmed in database.');
@@ -142,6 +203,8 @@ export function AdminVideosManager({
           thumbnailUrl: tCheck.thumbnailUrl,
           title: cleanTitle,
           description: cleanDescription,
+          format,
+          aspectRatio: aspectToSave,
           published
         });
         onNotice('success', 'New video saved and confirmed in database.');
@@ -268,10 +331,18 @@ export function AdminVideosManager({
                     </div>
                   </div>
                   {showVideoEmbedPreview && (
-                    <div className="aspect-video w-full max-w-2xl overflow-hidden rounded-lg border border-white/10 bg-[#030712]">
+                    <div
+                      className={`overflow-hidden border bg-[#030712] w-full ${previewEnv.aspectClass} ${previewEnv.frameRoundedClass} ${
+                        previewEnv.isVertical
+                          ? 'mx-auto max-w-[300px] border-cyan-500/30 shadow-xl'
+                          : previewEnv.isSquareOrClassic
+                          ? 'mx-auto max-w-[420px] border-white/15 shadow-xl'
+                          : 'max-w-2xl border-white/10'
+                      }`}
+                    >
                       <iframe
                         src={videoValidation.embedUrl}
-                        title="Google Drive Video Embed Preview"
+                        title="Video Embed Preview"
                         className="h-full w-full border-0"
                         allow="autoplay; fullscreen"
                         allowFullScreen
@@ -313,12 +384,30 @@ export function AdminVideosManager({
                         <span className="font-mono">{thumbnailValidation.fileId}</span>)
                       </span>
                     </span>
+                    {detectedAspect && (
+                      <span className="rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-medium text-[#06B6D4]">
+                        Detected: {detectedAspect}
+                        {detectedDimensions
+                          ? ` (${detectedDimensions.width}x${detectedDimensions.height})`
+                          : ''}
+                      </span>
+                    )}
                   </div>
-                  <div className="w-full max-w-xs aspect-video overflow-hidden rounded-lg border border-white/10 bg-[#090F1C]">
+                  <div
+                    className={`overflow-hidden border bg-[#090F1C] w-full ${previewEnv.aspectClass} ${
+                      previewEnv.isVertical
+                        ? 'max-w-[190px] rounded-xl border-cyan-500/30'
+                        : previewEnv.isSquareOrClassic
+                        ? 'max-w-[240px] rounded-lg border-white/15'
+                        : 'max-w-xs rounded-lg border-white/10'
+                    }`}
+                  >
                     <VideoThumbnailImage
                       src={thumbnailValidation.thumbnailUrl}
                       alt={title.trim() || 'Video thumbnail preview'}
                       fallbackTitle="Preview unavailable (verify Google Drive sharing permissions)"
+                      isPortrait={previewEnv.isVertical}
+                      onDimensions={handleThumbnailDimensions}
                       className="h-full w-full object-cover"
                     />
                   </div>
@@ -341,7 +430,7 @@ export function AdminVideosManager({
               minLength={2}
               maxLength={160}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => handleTitleChange(e.target.value)}
               placeholder="Enter Video Title"
               className="w-full rounded-lg border border-white/10 bg-[#090F1C] px-3.5 py-2.5 text-sm text-[#F9FAFB] placeholder-[#6B7280] focus:border-[#6366F1] focus:outline-none"
             />
@@ -362,10 +451,105 @@ export function AdminVideosManager({
               minLength={10}
               maxLength={2000}
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={(e) => handleDescriptionChange(e.target.value)}
               placeholder="Write Video Description"
               className="w-full rounded-lg border border-white/10 bg-[#090F1C] px-3.5 py-2.5 text-sm text-[#F9FAFB] placeholder-[#6B7280] focus:border-[#6366F1] focus:outline-none"
             />
+          </div>
+
+          {/* Video Frame Orientation (Auto-Predict vs Shorts/Reels 9:16 vs Standard 16:9) */}
+          <div className="space-y-2.5 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="block text-xs font-medium text-[#D1D5DB]">
+                Video Aspect Ratio &amp; Watch Environment
+              </span>
+              <span className="rounded-md border border-white/10 bg-[#090F1C] px-2 py-0.5 text-[11px] font-medium text-[#06B6D4]">
+                Active Frame: {previewEnv.badgeText}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setFormat('auto');
+                  setManualAspect(null);
+                }}
+                aria-pressed={format === 'auto'}
+                className={`flex items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-xs transition-colors ${
+                  format === 'auto'
+                    ? 'border-emerald-500 bg-emerald-500/15 text-[#F9FAFB]'
+                    : 'border-white/10 bg-[#090F1C] text-[#9CA3AF] hover:border-white/25 hover:text-[#F9FAFB]'
+                }`}
+              >
+                <Sparkles className="h-4 w-4 shrink-0 text-[#10B981]" />
+                <div>
+                  <p className="font-semibold">Auto-Predict</p>
+                  <p className="text-[11px] text-[#9CA3AF]">
+                    Auto-fits 9:16, 4:5, 1:1, 4:3, 16:9 or 21:9
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setFormat('short');
+                  setManualAspect('9:16');
+                }}
+                aria-pressed={format === 'short'}
+                className={`flex items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-xs transition-colors ${
+                  format === 'short'
+                    ? 'border-[#06B6D4] bg-cyan-500/15 text-[#F9FAFB]'
+                    : 'border-white/10 bg-[#090F1C] text-[#9CA3AF] hover:border-white/25 hover:text-[#F9FAFB]'
+                }`}
+              >
+                <Smartphone className="h-4 w-4 shrink-0 text-[#06B6D4]" />
+                <div>
+                  <p className="font-semibold">Shorts / Reels (9:16)</p>
+                  <p className="text-[11px] text-[#9CA3AF]">Vertical mobile Shorts &amp; Reels stage</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setFormat('standard');
+                  setManualAspect((prev) => prev ?? '16:9');
+                }}
+                aria-pressed={format === 'standard'}
+                className={`flex items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-xs transition-colors ${
+                  format === 'standard'
+                    ? 'border-[#6366F1] bg-indigo-500/15 text-[#F9FAFB]'
+                    : 'border-white/10 bg-[#090F1C] text-[#9CA3AF] hover:border-white/25 hover:text-[#F9FAFB]'
+                }`}
+              >
+                <MonitorPlay className="h-4 w-4 shrink-0 text-[#6366F1]" />
+                <div>
+                  <p className="font-semibold">Standard Video (16:9)</p>
+                  <p className="text-[11px] text-[#9CA3AF]">Lock widescreen or custom ratio</p>
+                </div>
+              </button>
+            </div>
+            {format === 'standard' && (
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                <span className="text-[#9CA3AF]">Preset Ratio:</span>
+                {(['16:9', '4:3', '1:1', '21:9'] as const).map((ratioOption) => (
+                  <button
+                    key={ratioOption}
+                    type="button"
+                    onClick={() => setManualAspect(ratioOption)}
+                    aria-pressed={effectiveAspectRatio === ratioOption}
+                    className={`rounded-md border px-2.5 py-1 font-medium transition-colors ${
+                      effectiveAspectRatio === ratioOption
+                        ? 'border-[#6366F1] bg-indigo-500/20 text-[#F9FAFB]'
+                        : 'border-white/10 bg-[#090F1C] text-[#9CA3AF] hover:text-[#F9FAFB]'
+                    }`}
+                  >
+                    {ratioOption}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <label className="flex items-center gap-2.5 text-xs text-[#D1D5DB] pt-1">
@@ -462,15 +646,28 @@ export function AdminVideosManager({
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.06]">
-              {videos.map((vid) => (
+              {videos.map((vid) => {
+                const rowRatio = getRowAspectRatio(vid);
+                const rowEnv = getVideoEnvironmentConfig(rowRatio);
+                return (
                 <tr key={vid.id} className="hover:bg-white/[0.02]">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3 min-w-[240px]">
-                      <div className="h-12 w-20 shrink-0 overflow-hidden rounded-md border border-white/10 bg-[#090F1C]">
+                      <div
+                        className={
+                          rowEnv.isVertical
+                            ? 'h-14 w-9 shrink-0 overflow-hidden rounded-md border border-cyan-500/30 bg-[#090F1C]'
+                            : rowRatio === '1:1'
+                            ? 'h-12 w-12 shrink-0 overflow-hidden rounded-md border border-indigo-500/30 bg-[#090F1C]'
+                            : 'h-12 w-20 shrink-0 overflow-hidden rounded-md border border-white/10 bg-[#090F1C]'
+                        }
+                      >
                         <VideoThumbnailImage
                           src={vid.thumbnailUrl}
                           alt={vid.title}
                           fallbackTitle={vid.title}
+                          isPortrait={rowEnv.isVertical}
+                          onDimensions={(w, h) => recordDimensions(vid.id, w, h)}
                           className="h-full w-full object-cover"
                         />
                       </div>
@@ -483,7 +680,10 @@ export function AdminVideosManager({
                     </div>
                   </td>
                   <td className="px-4 py-3 text-xs text-[#9CA3AF] whitespace-nowrap tabular-nums">
-                    {formatShortDate(vid.updatedAt)}
+                    <div>{formatShortDate(vid.updatedAt)}</div>
+                    <div className="text-[11px] text-[#06B6D4] mt-0.5">
+                      {vid.format === 'auto' ? `Auto · ${rowRatio}` : rowEnv.badgeText}
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-xs whitespace-nowrap">
                     <span
@@ -540,7 +740,8 @@ export function AdminVideosManager({
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

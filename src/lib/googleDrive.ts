@@ -1,4 +1,5 @@
-import { resolvePublicAssetUrl } from '../types';
+import { resolvePublicAssetUrl, type VideoAspectRatio, type VideoFormat } from '../types';
+import { normalizeVideoAspectRatio, normalizeVideoFormat } from './videoAspect';
 
 export interface ParsedGoogleDriveFile {
   fileId: string;
@@ -150,6 +151,8 @@ export interface VideoInput {
   thumbnailUrl: string;
   title: string;
   description: string;
+  format?: VideoFormat;
+  aspectRatio?: VideoAspectRatio;
   published: boolean;
 }
 
@@ -158,6 +161,8 @@ export function buildValidatedVideoPayload(input: VideoInput): {
   thumbnailUrl: string;
   title: string;
   description: string;
+  format: VideoFormat;
+  aspectRatio?: VideoAspectRatio;
   published: boolean;
 } {
   const videoCheck = validateGoogleDriveVideoLink(input.videoUrl);
@@ -180,13 +185,33 @@ export function buildValidatedVideoPayload(input: VideoInput): {
     throw new Error('Video Description must be at least 10 characters.');
   }
 
-  return {
+  const format = normalizeVideoFormat(input.format);
+  const normalizedAspect = normalizeVideoAspectRatio(input.aspectRatio);
+  const resolvedAspect =
+    format === 'short' ? (normalizedAspect === '4:5' ? '4:5' : '9:16') : normalizedAspect;
+
+  const payload: {
+    videoUrl: string;
+    thumbnailUrl: string;
+    title: string;
+    description: string;
+    format: VideoFormat;
+    aspectRatio?: VideoAspectRatio;
+    published: boolean;
+  } = {
     videoUrl: videoCheck.embedUrl,
     thumbnailUrl: thumbCheck.thumbnailUrl,
     title,
     description,
+    format,
     published: Boolean(input.published)
   };
+
+  if (resolvedAspect) {
+    payload.aspectRatio = resolvedAspect;
+  }
+
+  return payload;
 }
 
 export function normalizeImageInputUrl(rawInput: string): string {

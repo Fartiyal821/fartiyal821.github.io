@@ -29,6 +29,11 @@ import {
   type VideoInput
 } from '../lib/googleDrive';
 import {
+  hasShortKeywords,
+  isValidVideoAspectRatio,
+  normalizeVideoFormat
+} from '../lib/videoAspect';
+import {
   buildNewsSearchTokens,
   createBlockId,
   estimateReadingTime,
@@ -286,12 +291,26 @@ export async function deleteCodingNote(id: string): Promise<void> {
 // ---------- STUDY VIDEOS ----------
 
 function mapVideo(id: string, data: Record<string, unknown>): VideoItem {
+  const title = String(data.title || '');
+  const description = String(data.description || '');
+  const hasExplicitFormatField =
+    data.format === 'auto' || data.format === 'short' || data.format === 'standard';
+  const format = hasExplicitFormatField
+    ? normalizeVideoFormat(data.format)
+    : hasShortKeywords(title, description)
+    ? 'short'
+    : 'auto';
+  const storedAspect = isValidVideoAspectRatio(data.aspectRatio) ? data.aspectRatio : undefined;
+
   return {
     id,
     videoUrl: String(data.videoUrl || ''),
     thumbnailUrl: String(data.thumbnailUrl || ''),
-    title: String(data.title || ''),
-    description: String(data.description || ''),
+    title,
+    description,
+    format,
+    aspectRatio: storedAspect ?? (format === 'short' ? '9:16' : undefined),
+    hasExplicitAspect: Boolean(storedAspect && data.format !== 'auto'),
     published: Boolean(data.published),
     authorUid: String(data.authorUid || ''),
     createdAt: toDate(data.createdAt),
@@ -429,6 +448,12 @@ export async function updateVideo(id: string, input: Partial<VideoInput>): Promi
       throw new Error('Video Description must be at least 10 characters.');
     }
     updates.description = cleanDesc;
+  }
+  if (input.format !== undefined) {
+    updates.format = normalizeVideoFormat(input.format);
+  }
+  if (input.aspectRatio !== undefined && isValidVideoAspectRatio(input.aspectRatio)) {
+    updates.aspectRatio = input.aspectRatio;
   }
   if (input.published !== undefined) {
     updates.published = Boolean(input.published);

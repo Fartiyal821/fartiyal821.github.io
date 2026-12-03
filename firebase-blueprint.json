@@ -603,6 +603,18 @@
           "maxLength": 2000,
           "description": "Concise educational summary of the video."
         },
+        "format": {
+          "type": "string",
+          "enum": ["auto", "standard", "short"],
+          "maxLength": 16,
+          "description": "Video frame mode: 'auto' (auto-detected ratio), 'standard' (16:9 widescreen), or 'short' (9:16 vertical Shorts/Reels frame)."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["9:16", "4:5", "1:1", "4:3", "16:9", "21:9"],
+          "maxLength": 12,
+          "description": "Detected or selected aspect ratio used to customize the video frame and player environment."
+        },
         "published": {
           "type": "boolean",
           "description": "Controls public visibility on the Videos page and Homepage."

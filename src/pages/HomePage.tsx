@@ -14,6 +14,8 @@ import { VideoCard } from '../components/VideoCard';
 import { NewsCard } from '../components/news/NewsCard';
 import { useAppContext } from '../context/AppContext';
 import { CURRICULUM_MODULES } from '../data/curriculumContent';
+import { useDetectedVideoDimensionsMap } from '../hooks/useVideoAspectRatio';
+import { getVideoEnvironmentConfig } from '../lib/videoAspect';
 import { fetchPublishedNewsPage, subscribePublishedVideos } from '../services/repository';
 import {
   NEWS_CATEGORIES,
@@ -94,6 +96,8 @@ export function HomePage() {
   const [newsLoaded, setNewsLoaded] = useState(false);
   const [latestVideos, setLatestVideos] = useState<VideoItem[]>([]);
   const [videosLoaded, setVideosLoaded] = useState(false);
+  const { recordDimensions: recordVideoDimensions, getAspectRatio: getVideoAspectRatio } =
+    useDetectedVideoDimensionsMap(latestVideos);
   const homeFaqs = getHomeFaqs(settings.contactEmail);
 
   useEffect(() => {
@@ -464,10 +468,39 @@ export function HomePage() {
               ))}
             </div>
           ) : latestVideos.length > 0 ? (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {latestVideos.map((video) => (
-                <VideoCard key={video.id} video={video} />
-              ))}
+            <div className="space-y-6">
+              {latestVideos.some(
+                (v) => getVideoEnvironmentConfig(getVideoAspectRatio(v)).isVertical
+              ) && (
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+                  {latestVideos
+                    .filter((v) => getVideoEnvironmentConfig(getVideoAspectRatio(v)).isVertical)
+                    .map((video) => (
+                      <VideoCard
+                        key={video.id}
+                        video={video}
+                        aspectRatio={getVideoAspectRatio(video)}
+                        onDimensions={recordVideoDimensions}
+                      />
+                    ))}
+                </div>
+              )}
+              {latestVideos.some(
+                (v) => !getVideoEnvironmentConfig(getVideoAspectRatio(v)).isVertical
+              ) && (
+                <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {latestVideos
+                    .filter((v) => !getVideoEnvironmentConfig(getVideoAspectRatio(v)).isVertical)
+                    .map((video) => (
+                      <VideoCard
+                        key={video.id}
+                        video={video}
+                        aspectRatio={getVideoAspectRatio(video)}
+                        onDimensions={recordVideoDimensions}
+                      />
+                    ))}
+                </div>
+              )}
             </div>
           ) : (
             <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

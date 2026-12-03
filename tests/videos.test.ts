@@ -9,6 +9,12 @@ import {
   validateGoogleDriveThumbnailLink,
   validateGoogleDriveVideoLink
 } from '../src/lib/googleDrive';
+import {
+  classifyDimensionsToAspectRatio,
+  getVideoEnvironmentConfig,
+  predictVideoAspectRatio,
+  VALID_VIDEO_ASPECT_RATIOS
+} from '../src/lib/videoAspect';
 
 const ROOT_DIR = process.cwd();
 
@@ -100,7 +106,7 @@ test('validateGoogleDriveThumbnailLink generates canonical Drive thumbnail URL a
   );
 });
 
-test('buildValidatedVideoPayload validates required video/thumbnail Drive links, title length, and description length', () => {
+test('buildValidatedVideoPayload validates required links, defaults to auto format, and supports explicit aspectRatio', () => {
   const vidId = '1VideoFileId1234567890';
   const imgId = '1ThumbFileId1234567890';
 
@@ -120,6 +126,30 @@ test('buildValidatedVideoPayload validates required video/thumbnail Drive links,
     'Clear walkthrough of for loops, while loops, and break statements in Python.'
   );
   assert.equal(normalized.published, true);
+  assert.equal(normalized.format, 'auto');
+
+  const shortPayload = buildValidatedVideoPayload({
+    videoUrl: `https://drive.google.com/file/d/${vidId}/view?usp=sharing`,
+    thumbnailUrl: `https://drive.google.com/file/d/${imgId}/view?usp=drive_link`,
+    title: 'Python List Comprehension in 45 Seconds #shorts',
+    description: 'Quick 9:16 study reel explaining Python list comprehensions cleanly.',
+    format: 'short',
+    published: true
+  });
+  assert.equal(shortPayload.format, 'short');
+  assert.equal(shortPayload.aspectRatio, '9:16');
+
+  const squarePayload = buildValidatedVideoPayload({
+    videoUrl: `https://drive.google.com/file/d/${vidId}/view?usp=sharing`,
+    thumbnailUrl: `https://drive.google.com/file/d/${imgId}/view?usp=drive_link`,
+    title: 'Recursion Visual Trace Square Guide',
+    description: 'Step-by-step square diagram of call stack execution in recursion.',
+    format: 'standard',
+    aspectRatio: '1:1',
+    published: true
+  });
+  assert.equal(squarePayload.format, 'standard');
+  assert.equal(squarePayload.aspectRatio, '1:1');
 
   assert.throws(() =>
     buildValidatedVideoPayload({
@@ -162,7 +192,66 @@ test('buildValidatedVideoPayload validates required video/thumbnail Drive links,
   );
 });
 
-test('AdminVideosManager exposes clean 4-field form in exact sequence and required action controls', () => {
+test('video aspect predictor accurately classifies dimensions, legacy records, keywords, and watch environments', () => {
+  assert.equal(classifyDimensionsToAspectRatio(720, 1280), '9:16');
+  assert.equal(classifyDimensionsToAspectRatio(1080, 1350), '4:5');
+  assert.equal(classifyDimensionsToAspectRatio(1080, 1080), '1:1');
+  assert.equal(classifyDimensionsToAspectRatio(1200, 900), '4:3');
+  assert.equal(classifyDimensionsToAspectRatio(1920, 1080), '16:9');
+  assert.equal(classifyDimensionsToAspectRatio(2560, 1080), '21:9');
+
+  // Auto-prediction overrides legacy standard videos when no explicit aspectRatio was locked
+  assert.equal(
+    predictVideoAspectRatio(
+      {
+        format: 'standard',
+        hasExplicitAspect: false,
+        title: 'Quick Tip',
+        description: 'Recorded vertically for quick mobile review.'
+      },
+      { width: 720, height: 1280 }
+    ),
+    '9:16'
+  );
+
+  // Explicit admin lock honors locked ratio
+  assert.equal(
+    predictVideoAspectRatio(
+      {
+        format: 'standard',
+        aspectRatio: '16:9',
+        hasExplicitAspect: true,
+        title: 'Locked Widescreen Lecture',
+        description: 'Always display in 16:9 theater mode.'
+      },
+      { width: 1080, height: 1080 }
+    ),
+    '16:9'
+  );
+
+  // #shorts / #reels keyword fallback prior to thumbnail load
+  assert.equal(
+    predictVideoAspectRatio({
+      format: 'auto',
+      title: 'Binary Search in 30 Seconds #shorts',
+      description: 'Fast coding tip for exam prep.'
+    }),
+    '9:16'
+  );
+
+  for (const ratio of VALID_VIDEO_ASPECT_RATIOS) {
+    const env = getVideoEnvironmentConfig(ratio);
+    assert.equal(env.aspectRatio, ratio);
+    assert.ok(env.aspectClass.length > 0);
+    assert.ok(env.playerMaxWidthClass.length > 0);
+  }
+  assert.equal(getVideoEnvironmentConfig('9:16').aspectClass, 'aspect-[9/16]');
+  assert.equal(getVideoEnvironmentConfig('9:16').isVertical, true);
+  assert.equal(getVideoEnvironmentConfig('1:1').aspectClass, 'aspect-square');
+  assert.equal(getVideoEnvironmentConfig('16:9').aspectClass, 'aspect-video');
+});
+
+test('AdminVideosManager exposes clean 4-field form in exact sequence and auto-prediction controls', () => {
   const adminManagerSrc = fs.readFileSync(
     path.join(ROOT_DIR, 'src', 'components', 'admin', 'AdminVideosManager.tsx'),
     'utf8'
@@ -182,26 +271,54 @@ test('AdminVideosManager exposes clean 4-field form in exact sequence and requir
     lastIndex = idx;
   }
 
-  for (const label of ['Save Video', 'Update Video', 'Delete Video', 'Cancel', 'Add New Video']) {
-    assert.ok(adminManagerSrc.includes(label), `Missing admin control button text: ${label}`);
+  for (const label of [
+    'Save Video',
+    'Update Video',
+    'Delete Video',
+    'Cancel',
+    'Add New Video',
+    'Auto-Predict',
+    'Shorts / Reels (9:16)',
+    'Standard Video (16:9)'
+  ]) {
+    assert.ok(adminManagerSrc.includes(label), `Missing admin control: ${label}`);
   }
 });
 
-test('Public Videos page, Homepage Latest Videos section, Navbar, and App routes are wired cleanly', () => {
+test('Public Video components auto-predict ratios cleanly and expose zero Google Drive mentions or links', () => {
+  const videoCardSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'components', 'VideoCard.tsx'), 'utf8');
+  const watchPageSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'pages', 'VideoWatchPage.tsx'), 'utf8');
   const videosPageSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'pages', 'VideosPage.tsx'), 'utf8');
-  assert.ok(videosPageSrc.includes('No videos available yet. New videos will be added soon.'));
-
+  const thumbSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'components', 'VideoThumbnailImage.tsx'), 'utf8');
   const homePageSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'pages', 'HomePage.tsx'), 'utf8');
+  const navbarSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'components', 'Navbar.tsx'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'App.tsx'), 'utf8');
+
+  assert.ok(videoCardSrc.includes('predictVideoAspectRatio'));
+  assert.ok(videoCardSrc.includes('getVideoEnvironmentConfig'));
+  assert.ok(watchPageSrc.includes('useAutoPredictedVideoEnvironment'));
+  assert.ok(watchPageSrc.includes('Reload Player'));
+  assert.ok(videosPageSrc.includes('No videos available yet. New videos will be added soon.'));
+  assert.ok(videosPageSrc.includes('Shorts &amp; Reels'));
   assert.ok(homePageSrc.includes('subscribePublishedVideos'));
   assert.ok(homePageSrc.includes('Latest Videos'));
   assert.ok(homePageSrc.includes('View All Videos'));
-
-  const navbarSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'components', 'Navbar.tsx'), 'utf8');
   assert.ok(navbarSrc.includes("to: '/videos'"));
   assert.ok(navbarSrc.includes("label: 'Videos'"));
-
-  const appSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'App.tsx'), 'utf8');
   assert.ok(appSrc.includes('path="/videos"'));
   assert.ok(appSrc.includes('path="/videos/:id"'));
   assert.ok(appSrc.includes('path="/admin/videos"'));
+
+  // Zero public UI Google Drive references across public Video UI files
+  for (const [name, src] of [
+    ['VideoCard.tsx', videoCardSrc],
+    ['VideosPage.tsx', videosPageSrc],
+    ['VideoWatchPage.tsx', watchPageSrc],
+    ['VideoThumbnailImage.tsx', thumbSrc],
+    ['HomePage.tsx', homePageSrc]
+  ]) {
+    assert.ok(!/Google Drive/i.test(src), `Public file ${name} must not mention Google Drive`);
+    assert.ok(!/Open .* in .*Drive/i.test(src), `Public file ${name} must not expose Open in Drive links`);
+    assert.ok(!/getGoogleDriveVideoViewUrl/i.test(src), `Public file ${name} must not build public Drive view URLs`);
+  }
 });

@@ -43,12 +43,19 @@ export interface CodingNote {
   updatedAt: Date;
 }
 
+export type VideoFormat = 'auto' | 'standard' | 'short';
+
+export type VideoAspectRatio = '9:16' | '4:5' | '1:1' | '4:3' | '16:9' | '21:9';
+
 export interface VideoItem {
   id: string;
   videoUrl: string;
   thumbnailUrl: string;
   title: string;
   description: string;
+  format: VideoFormat;
+  aspectRatio?: VideoAspectRatio;
+  hasExplicitAspect?: boolean;
   published: boolean;
   authorUid: string;
   createdAt: Date;

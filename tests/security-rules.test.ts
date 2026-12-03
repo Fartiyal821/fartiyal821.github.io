@@ -149,6 +149,10 @@ test('firestore.rules enforces published-only public reads, Drive URL validation
 
   assert.ok(rules.includes('isValidDriveVideoEmbedUrl(data.videoUrl)'));
   assert.ok(rules.includes('isValidDriveThumbnailUrl(data.thumbnailUrl)'));
+  assert.ok(rules.includes("data.format in ['auto', 'standard', 'short']"));
+  assert.ok(rules.includes("data.aspectRatio in ['9:16', '4:5', '1:1', '4:3', '16:9', '21:9']"));
+  assert.ok(videosBlock.includes("'format'"));
+  assert.ok(videosBlock.includes("'aspectRatio'"));
 });
 
 test('security_spec.md documents current news security controls, admin list alignment, and Dirty Dozen attack checks', (t) => {

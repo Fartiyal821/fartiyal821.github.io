@@ -1,16 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Search, Video } from 'lucide-react';
+import { MonitorPlay, Search, Smartphone, Video } from 'lucide-react';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { SeoHead } from '../components/SeoHead';
 import { VideoCard } from '../components/VideoCard';
+import { useDetectedVideoDimensionsMap } from '../hooks/useVideoAspectRatio';
+import { getVideoEnvironmentConfig } from '../lib/videoAspect';
 import { subscribePublishedVideos } from '../services/repository';
 import { SITE_ORIGIN, toCanonicalSiteUrl, type VideoItem } from '../types';
+
+type FormatFilter = 'all' | 'short' | 'standard';
 
 export function VideosPage() {
   const [videos, setVideos] = useState<VideoItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [formatFilter, setFormatFilter] = useState<FormatFilter>('all');
+
+  const { recordDimensions, getAspectRatio } = useDetectedVideoDimensionsMap(videos);
 
   useEffect(() => {
     const unsub = subscribePublishedVideos(
@@ -29,17 +36,44 @@ export function VideosPage() {
 
   const filteredVideos = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return videos;
-    return videos.filter(
-      (v) => v.title.toLowerCase().includes(q) || v.description.toLowerCase().includes(q)
-    );
-  }, [videos, searchQuery]);
+    return videos.filter((v) => {
+      const ratio = getAspectRatio(v);
+      const isVertical = getVideoEnvironmentConfig(ratio).isVertical;
+      if (formatFilter === 'short' && !isVertical) return false;
+      if (formatFilter === 'standard' && isVertical) return false;
+      if (!q) return true;
+      return v.title.toLowerCase().includes(q) || v.description.toLowerCase().includes(q);
+    });
+  }, [videos, searchQuery, formatFilter, getAspectRatio]);
+
+  const verticalVideos = useMemo(
+    () => filteredVideos.filter((v) => getVideoEnvironmentConfig(getAspectRatio(v)).isVertical),
+    [filteredVideos, getAspectRatio]
+  );
+  const standardVideos = useMemo(
+    () => filteredVideos.filter((v) => !getVideoEnvironmentConfig(getAspectRatio(v)).isVertical),
+    [filteredVideos, getAspectRatio]
+  );
+
+  const hasBothFormats = useMemo(() => {
+    let seenVertical = false;
+    let seenNonVertical = false;
+    for (const v of videos) {
+      if (getVideoEnvironmentConfig(getAspectRatio(v)).isVertical) {
+        seenVertical = true;
+      } else {
+        seenNonVertical = true;
+      }
+      if (seenVertical && seenNonVertical) return true;
+    }
+    return false;
+  }, [videos, getAspectRatio]);
 
   return (
     <>
       <SeoHead
         title="Study Videos – Programming Tutorials & Walkthroughs – Short Study"
-        description="Watch educational programming videos, step-by-step coding walkthroughs, and computer science tutorials on Short Study."
+        description="Watch educational programming videos, step-by-step coding walkthroughs, and short study reels on Short Study."
         canonicalUrl={toCanonicalSiteUrl('/videos')}
         structuredData={[
           {
@@ -47,7 +81,7 @@ export function VideosPage() {
             '@type': 'CollectionPage',
             name: 'Study Videos',
             description:
-              'Watch educational programming videos, step-by-step coding walkthroughs, and computer science tutorials on Short Study.',
+              'Watch educational programming videos, step-by-step coding walkthroughs, and short study reels on Short Study.',
             url: toCanonicalSiteUrl('/videos')
           },
           {
@@ -76,7 +110,7 @@ export function VideosPage() {
             </h1>
             <p className="mt-2 text-sm sm:text-base text-[#9CA3AF] leading-relaxed">
               Watch concise programming walkthroughs, computer science visual explanations, and
-              coding tutorials directly on Short Study.
+              quick coding Shorts directly on Short Study.
             </p>
           </div>
           <div className="text-sm text-[#9CA3AF] tabular-nums shrink-0">
@@ -86,7 +120,7 @@ export function VideosPage() {
         </div>
 
         {videos.length > 0 && (
-          <div className="mt-6 sm:mt-8">
+          <div className="mt-6 sm:mt-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative w-full md:max-w-md">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9CA3AF]" />
               <input
@@ -98,10 +132,40 @@ export function VideosPage() {
                 className="w-full rounded-lg border border-white/10 bg-[#090F1C] py-2.5 pl-10 pr-4 text-sm text-[#F9FAFB] placeholder-[#6B7280] focus:border-[#6366F1] focus:outline-none"
               />
             </div>
+
+            {hasBothFormats && (
+              <div
+                className="flex flex-wrap items-center gap-2"
+                role="group"
+                aria-label="Filter by video format"
+              >
+                {(
+                  [
+                    { id: 'all', label: 'All' },
+                    { id: 'short', label: 'Shorts & Reels' },
+                    { id: 'standard', label: 'Full Videos' }
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setFormatFilter(tab.id)}
+                    aria-pressed={formatFilter === tab.id}
+                    className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors ${
+                      formatFilter === tab.id
+                        ? 'border-[#06B6D4] bg-cyan-500/15 text-[#F9FAFB]'
+                        : 'border-white/10 bg-[#090F1C] text-[#9CA3AF] hover:border-white/25 hover:text-[#F9FAFB]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
-        <div className="mt-8">
+        <div className="mt-8 space-y-12">
           {error ? (
             <div className="rounded-xl border border-rose-500/30 bg-rose-950/20 p-6 text-sm text-rose-200">
               {error}
@@ -123,11 +187,57 @@ export function VideosPage() {
               ))}
             </div>
           ) : filteredVideos.length > 0 ? (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {filteredVideos.map((video) => (
-                <VideoCard key={video.id} video={video} />
-              ))}
-            </div>
+            <>
+              {verticalVideos.length > 0 && (
+                <section aria-label="Shorts and Reels" className="space-y-5">
+                  <div className="flex items-center gap-2.5">
+                    <Smartphone className="h-5 w-5 text-[#06B6D4]" aria-hidden="true" />
+                    <h2 className="font-display text-xl font-bold text-[#F9FAFB]">
+                      Shorts &amp; Reels
+                    </h2>
+                    <span className="text-xs text-[#9CA3AF] tabular-nums">
+                      ({verticalVideos.length})
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+                    {verticalVideos.map((video) => (
+                      <VideoCard
+                        key={video.id}
+                        video={video}
+                        aspectRatio={getAspectRatio(video)}
+                        onDimensions={recordDimensions}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {standardVideos.length > 0 && (
+                <section aria-label="Full Study Videos" className="space-y-5">
+                  {verticalVideos.length > 0 && (
+                    <div className="flex items-center gap-2.5">
+                      <MonitorPlay className="h-5 w-5 text-[#6366F1]" aria-hidden="true" />
+                      <h2 className="font-display text-xl font-bold text-[#F9FAFB]">
+                        Full Study Videos
+                      </h2>
+                      <span className="text-xs text-[#9CA3AF] tabular-nums">
+                        ({standardVideos.length})
+                      </span>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 lg:grid-cols-3">
+                    {standardVideos.map((video) => (
+                      <VideoCard
+                        key={video.id}
+                        video={video}
+                        aspectRatio={getAspectRatio(video)}
+                        onDimensions={recordDimensions}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
           ) : (
             <div className="rounded-xl border border-white/[0.08] bg-[#111827] p-10 text-center">
               <Video className="mx-auto h-9 w-9 text-[#06B6D4]" aria-hidden="true" />
@@ -136,13 +246,16 @@ export function VideosPage() {
                   ? 'No videos available yet. New videos will be added soon.'
                   : 'No videos match your search'}
               </h2>
-              {videos.length > 0 && searchQuery ? (
+              {videos.length > 0 && (searchQuery || formatFilter !== 'all') ? (
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
+                  onClick={() => {
+                    setSearchQuery('');
+                    setFormatFilter('all');
+                  }}
                   className="mt-5 rounded-lg border border-white/15 bg-[#090F1C] px-4 py-2 text-sm font-medium text-[#F9FAFB] hover:bg-white/5"
                 >
-                  Reset Search
+                  Reset Filters
                 </button>
               ) : null}
             </div>

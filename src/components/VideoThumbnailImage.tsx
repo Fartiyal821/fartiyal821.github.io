@@ -7,13 +7,17 @@ interface VideoThumbnailImageProps {
   alt: string;
   className?: string;
   fallbackTitle?: string;
+  isPortrait?: boolean;
+  onDimensions?: (width: number, height: number) => void;
 }
 
 export function VideoThumbnailImage({
   src,
   alt,
   className = 'h-full w-full object-cover',
-  fallbackTitle
+  fallbackTitle,
+  isPortrait = false,
+  onDimensions
 }: VideoThumbnailImageProps) {
   const [stage, setStage] = useState<'primary' | 'fallback' | 'failed'>('primary');
 
@@ -44,11 +48,17 @@ export function VideoThumbnailImage({
     <img
       src={currentSrc}
       alt={alt}
-      width={1280}
-      height={720}
+      width={isPortrait ? 720 : 1280}
+      height={isPortrait ? 1280 : 720}
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"
+      onLoad={(e) => {
+        const img = e.currentTarget;
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          onDimensions?.(img.naturalWidth, img.naturalHeight);
+        }
+      }}
       onError={() => {
         if (stage === 'primary' && fallbackSrc && fallbackSrc !== src) {
           setStage('fallback');

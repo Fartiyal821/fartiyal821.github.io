@@ -142,13 +142,15 @@ service cloud.firestore {
           'published', 'authorUid', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'videoUrl', 'thumbnailUrl', 'title', 'description',
+          'videoUrl', 'thumbnailUrl', 'title', 'description', 'format', 'aspectRatio',
           'published', 'authorUid', 'createdAt', 'updatedAt'
         ]) &&
         isValidDriveVideoEmbedUrl(data.videoUrl) &&
         isValidDriveThumbnailUrl(data.thumbnailUrl) &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
         data.description is string && data.description.size() >= 10 && data.description.size() <= 2000 &&
+        (!('format' in data) || (data.format is string && data.format.size() <= 16 && data.format in ['auto', 'standard', 'short'])) &&
+        (!('aspectRatio' in data) || (data.aspectRatio is string && data.aspectRatio.size() <= 12 && data.aspectRatio in ['9:16', '4:5', '1:1', '4:3', '16:9', '21:9'])) &&
         data.published is bool &&
         data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
         data.createdAt is timestamp &&
@@ -424,7 +426,7 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'videoUrl', 'thumbnailUrl', 'title', 'description', 'published', 'updatedAt'
+          'videoUrl', 'thumbnailUrl', 'title', 'description', 'format', 'aspectRatio', 'published', 'updatedAt'
         ]);
       allow delete: if isValidId(videoId) && isAdmin();
     }
