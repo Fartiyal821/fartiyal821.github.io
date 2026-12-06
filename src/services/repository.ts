@@ -750,6 +750,7 @@ export function subscribeWebsiteSettings(onData: (settings: WebsiteSettings) => 
         ),
         seoTitle: String(data.seoTitle || DEFAULT_WEBSITE_SETTINGS.seoTitle),
         seoDescription: String(data.seoDescription || DEFAULT_WEBSITE_SETTINGS.seoDescription),
+        upiId: String(data.upiId || DEFAULT_WEBSITE_SETTINGS.upiId),
         updatedByUid: String(data.updatedByUid || ''),
         updatedAt: toDate(data.updatedAt)
       });
@@ -775,6 +776,7 @@ export async function saveWebsiteSettings(settings: WebsiteSettings): Promise<vo
     footerDescription: settings.footerDescription.trim().slice(0, 400),
     seoTitle: settings.seoTitle.trim().slice(0, 120),
     seoDescription: settings.seoDescription.trim().slice(0, 300),
+    upiId: (settings.upiId || '9315671951@paytm').trim().slice(0, 100),
     updatedByUid: uid,
     updatedAt: serverTimestamp()
   };

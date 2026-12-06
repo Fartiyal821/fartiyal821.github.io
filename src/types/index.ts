@@ -104,6 +104,7 @@ export interface WebsiteSettings {
   footerDescription: string;
   seoTitle: string;
   seoDescription: string;
+  upiId: string;
   updatedByUid?: string;
   updatedAt?: Date;
 }
@@ -418,5 +419,6 @@ export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
     'An educational platform dedicated to clear programming notes, computer science fundamentals, and practical developer resources.',
   seoTitle: 'Short Study – Coding Notes, CS Guides & Tech News',
   seoDescription:
-    'Free programming PDF notes, computer science guides, verified code examples, technology news, and curated developer gear on Short Study.'
+    'Free programming PDF notes, computer science guides, verified code examples, technology news, and curated developer gear on Short Study.',
+  upiId: '9315671951@paytm'
 };

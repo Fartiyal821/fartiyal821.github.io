@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Download, ExternalLink, Eye, FileText, X } from 'lucide-react';
+import { Download, ExternalLink, Eye, FileText, Heart, X } from 'lucide-react';
+import { SupportUpiModal } from './SupportUpiModal';
+import { useAppContext } from '../context/AppContext';
 import { getPdfDisplayUrls } from '../lib/googleDrive';
 import type { CodingNote } from '../types';
 
@@ -20,15 +22,20 @@ export function formatShortDate(date: Date): string {
 
 export function PdfNoteCard({ note }: { note: CodingNote }) {
   const [embedOpen, setEmbedOpen] = useState(false);
+  const [supportModalOpen, setSupportModalOpen] = useState(false);
+  const { settings } = useAppContext();
 
   useEffect(() => {
-    if (!embedOpen) return;
+    if (!embedOpen && !supportModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setEmbedOpen(false);
+      if (e.key === 'Escape') {
+        setEmbedOpen(false);
+        setSupportModalOpen(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [embedOpen]);
+  }, [embedOpen, supportModalOpen]);
 
   const safeDownloadName = note.filename?.toLowerCase().endsWith('.pdf')
     ? note.filename
@@ -73,7 +80,7 @@ export function PdfNoteCard({ note }: { note: CodingNote }) {
           </div>
         </div>
 
-        {/* Right: Embedded Preview (for Drive) + Open & Download Buttons */}
+        {/* Right: Embedded Preview (for Drive) + Open, Download & Support Us Buttons */}
         <div className="grid grid-cols-2 gap-2.5 border-t border-white/[0.06] pt-4 sm:flex sm:flex-wrap sm:items-center md:border-t-0 md:pt-0 md:pl-4 shrink-0">
           {isDrive && (
             <button
@@ -106,6 +113,16 @@ export function PdfNoteCard({ note }: { note: CodingNote }) {
             <Download className="h-4 w-4" />
             <span>Download</span>
           </a>
+
+          <button
+            type="button"
+            onClick={() => setSupportModalOpen(true)}
+            aria-label={`Support Short Study voluntarily for ${note.title}`}
+            className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 sm:py-2 text-sm font-medium text-rose-300 transition-colors hover:bg-rose-500/20 hover:border-rose-500/50 whitespace-nowrap"
+          >
+            <Heart className="h-4 w-4 fill-current text-rose-400" />
+            <span>♥ Support Us</span>
+          </button>
         </div>
       </article>
 
@@ -169,6 +186,14 @@ export function PdfNoteCard({ note }: { note: CodingNote }) {
           </div>
         </div>
       )}
+
+      {/* Support Us UPI Modal */}
+      <SupportUpiModal
+        isOpen={supportModalOpen}
+        onClose={() => setSupportModalOpen(false)}
+        upiId={settings.upiId}
+        noteTitle={note.title}
+      />
     </>
   );
 }

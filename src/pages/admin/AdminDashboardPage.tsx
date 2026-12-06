@@ -1387,7 +1387,7 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-4">
                     <div>
                       <label className="block text-xs font-medium text-[#D1D5DB] mb-1">
                         Contact Email
@@ -1399,6 +1399,21 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
                         onChange={(e) =>
                           setSettingsForm({ ...settingsForm, contactEmail: e.target.value })
                         }
+                        className="w-full rounded-lg border border-white/10 bg-[#090F1C] px-3 py-2 text-sm text-[#F9FAFB]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#D1D5DB] mb-1">
+                        Verified UPI ID (+91 9315671951)
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={settingsForm.upiId || ''}
+                        onChange={(e) =>
+                          setSettingsForm({ ...settingsForm, upiId: e.target.value })
+                        }
+                        placeholder="e.g. 9315671951@paytm"
                         className="w-full rounded-lg border border-white/10 bg-[#090F1C] px-3 py-2 text-sm text-[#F9FAFB]"
                       />
                     </div>
